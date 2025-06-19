@@ -16,9 +16,9 @@
 set -e -u
 
 # The version of the Amper distribution to provision and use
-amper_version=0.7.0
+amper_version=0.8.0-dev-2900
 # Establish chain of trust from here by specifying exact checksum of Amper distribution to be run
-amper_sha256=c98afab6c152937dacd27d47575dd521eec95848504d0a140e496d8e2840f184
+amper_sha256=39394fbfabe91d2e0c36e37f4155407aeda83d895b898bc540bbf4329e3bc82f
 
 AMPER_DOWNLOAD_ROOT="${AMPER_DOWNLOAD_ROOT:-https://packages.jetbrains.team/maven/p/amper/amper}"
 AMPER_JRE_DOWNLOAD_ROOT="${AMPER_JRE_DOWNLOAD_ROOT:-https:/}"
@@ -162,12 +162,12 @@ case "$kernelName" in
   Darwin* )
     simpleOs="macos"
     jbr_os="osx"
-    default_amper_cache_dir="$HOME/Library/Caches/Amper"
+    default_amper_cache_dir="$HOME/Library/Caches/JetBrains/Amper"
     ;;
   Linux* )
     simpleOs="linux"
     jbr_os="linux"
-    default_amper_cache_dir="$HOME/.cache/Amper"
+    default_amper_cache_dir="$HOME/.cache/JetBrains/Amper"
     # If linux runs in 32-bit mode, we want the "fake" 32-bit architecture, not the real hardware,
     # because in this mode linux cannot run 64-bit binaries.
     # shellcheck disable=SC2046
@@ -177,7 +177,7 @@ case "$kernelName" in
     simpleOs="windows"
     jbr_os="windows"
     if command -v cygpath >/dev/null 2>&1; then
-      default_amper_cache_dir=$(cygpath -u "$LOCALAPPDATA\Amper")
+      default_amper_cache_dir=$(cygpath -u "$LOCALAPPDATA\JetBrains\Amper")
     else
       die "The 'cypath' command is not available, but Amper needs it. Use amper.bat instead, or try a Cygwin or MSYS environment."
     fi
