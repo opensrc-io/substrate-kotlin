@@ -4,6 +4,8 @@ product:
   platforms: [jvm]
 
 dependencies:
+  - $kotlin.reflect
+  - ../ifx.host.contract: exported
   - ../ifx.protocol.contract
   - ../ifx.naming
   - ../ifx.service
@@ -12,3 +14,5 @@ dependencies:
 
 test-dependencies:
   - ../ifx.proxy.factory
+#  - $libs.acme.access.person.service
+#  - $libs.acme.manager.membership.service
