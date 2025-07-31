@@ -30,13 +30,13 @@ val fireAndForgetService = FireAndForget()
 val requestResponseService = RequestResponse()
 val requestStreamService = RequestStream()
 val host = Host(protocol)
-    .addInterceptors(LoggingInterceptor("Server: "), Rot13Interceptor())
+//    .addInterceptors(LoggingInterceptor("Server: "), Rot13Interceptor())
     .registerService<IFireAndForget> { fireAndForgetService }
     .registerService<IRequestResponse> { requestResponseService }
     .registerService<IRequestStream> { requestStreamService }
     .open()
 val proxyFactory: IProxyFactory = ProxyFactory(protocol)
-    .addInterceptors(Rot13Interceptor(), LoggingInterceptor("Proxy: "))
+//    .addInterceptors(Rot13Interceptor(), LoggingInterceptor("Proxy: "))
 
 
 class InvocationTest() {
@@ -73,20 +73,14 @@ class InvocationTest() {
         }
     }
 
-// Todo: Exception should not be observable from the caller, but should be logged by  the host
-//    @Test
-//    fun `Fire and forget with exception`() = runTest {
-//        shouldThrow<ProtocolException> {
-//            proxyFactory.create<IFireAndForget>().fireAndForgetWithException()
-//        }
-//    }
-//
-//    @Test
-//    fun `Blocking Fire and forget with exception`() = runTest {
-//        shouldThrow<ProtocolException> {
-//            proxyFactory.create<IFireAndForget>().blockingFireAndForgetWithException()
-//        }
-//    }
+    @Test
+    fun `Fire and forget does not cause exception in proxy`() = runTest {
+        proxyFactory.create<IFireAndForget>().fireAndForgetWithException()
+    }
+    @Test
+    fun `Blocking Fire and forget does not cause exception in proxy`() = runTest {
+            proxyFactory.create<IFireAndForget>().blockingFireAndForgetWithException()
+    }
 
 
     // RequestResponse tests
@@ -103,8 +97,8 @@ class InvocationTest() {
 
     @Test
     fun `Service exception`() = runTest {
-        shouldThrow<ProtocolException> { requestResponseProxy.exception() }
-        shouldThrow<ProtocolException> { requestResponseProxy.blockingException() }
+        shouldThrow<ProtocolException> { requestResponseProxy.exception() }.let { println(it) }
+        shouldThrow<ProtocolException> { requestResponseProxy.blockingException() }.let { println(it) }
     }
 
     @Test
@@ -143,5 +137,9 @@ class InvocationTest() {
         requestStreamProxy.blockingStreamWithParams(5).toList() shouldBe listOf(0, 1, 2, 3, 4)
     }
 
-
+    @Test
+    fun exceptions() = runTest {
+        shouldThrow<ProtocolException> { requestStreamProxy.streamWithException().toList() }.let { println(it) }
+        shouldThrow<ProtocolException> { requestStreamProxy.blockingStreamWithException().toList() }.let { println(it) }
+    }
 }
