@@ -6,6 +6,7 @@ product:
 dependencies:
   - $kotlin.reflect
   - ../ifx.host.contract: exported
+  - ../ifx.proxy-factory.base
   - ../ifx.service
   - ../ifx.protocol.contract
   - ../ifx.sonat-convention
@@ -13,7 +14,7 @@ dependencies:
   - ../ifx.logging
 
 test-dependencies:
-  - ../ifx.proxy.factory
+  - ../ifx.proxy-factory.base
   - org.jetbrains.kotlinx:kotlinx-datetime:0.7.0
   - ../ifx.test
   - io.kotest:kotest-runner-junit5:5.9.1
