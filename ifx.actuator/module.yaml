@@ -1,0 +1,21 @@
+apply: [ ../common.module-template.yaml ]
+
+product:
+  type: lib
+  platforms: [ jvm, macosArm64 ]
+
+settings:
+  kotlin:
+    ksp:
+      processors:
+        - ../ifx.rpc.ksp
+        - ../ifx.rpc.typescript.ksp
+    compilerPlugins:
+      - id: ifx.rpc.compiler
+        dependency: sonat:ifx-rpc-compiler-plugin:0.0.6
+
+dependencies:
+  - ../ifx.host.contract
+  - ../ifx.logging: exported
+  - ../ifx.protocol.contract: exported
+  - ../ifx.service: exported

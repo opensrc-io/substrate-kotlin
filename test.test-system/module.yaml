@@ -14,6 +14,7 @@ settings:
         dependency: sonat:ifx-rpc-compiler-plugin:0.0.6
 
 dependencies:
+  - ../ifx.actuator
   - ../ifx.host.rsocket
   - ../ifx.proxy-factory.rsocket
   - ../ifx.protocol.contract
