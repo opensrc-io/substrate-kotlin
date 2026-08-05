@@ -6,11 +6,11 @@ product:
 
 dependencies:
   - ../ifx.protocol.contract: exported
+  - ../ifx.host.contract
   - ../ifx.logging
   - io.rsocket.kotlin:ktor-server-rsocket:0.20.0: exported
   - io.rsocket.kotlin:ktor-client-rsocket:0.20.0: exported
   - io.ktor:ktor-client-core:3.1.1: exported
-  - io.ktor:ktor-server-cio:3.1.1: exported
   - io.ktor:ktor-client-websockets:3.1.1: exported
 
 dependencies@jvm:
