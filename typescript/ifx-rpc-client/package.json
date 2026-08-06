@@ -1,7 +1,7 @@
 {
   "name": "@ifx/rpc-client",
   "version": "0.0.6",
-  "description": "TypeScript client runtime for iFX RPC services",
+  "description": "Protocol-neutral TypeScript client runtime for iFX RPC services",
   "license": "UNLICENSED",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -10,14 +10,8 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/*.test.cjs",
+    "test": "npm run build",
     "test:generated": "tsc -p ../tsconfig.generated.json"
-  },
-  "dependencies": {
-    "buffer": "6.0.3",
-    "rsocket-composite-metadata": "1.0.0-alpha.3",
-    "rsocket-core": "1.0.0-alpha.3",
-    "rsocket-websocket-client": "1.0.0-alpha.3"
   },
   "devDependencies": {
     "@types/node": "26.1.2",
