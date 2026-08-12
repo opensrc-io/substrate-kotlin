@@ -1,10 +1,10 @@
-package ifx.rpc.ksp
+package ifx.contract.ksp
 
 import com.google.devtools.ksp.processing.SymbolProcessor
 import com.google.devtools.ksp.processing.SymbolProcessorEnvironment
 import com.google.devtools.ksp.processing.SymbolProcessorProvider
 
-class IfxServiceProcessorProvider : SymbolProcessorProvider {
+class IfxServiceIndexProcessorProvider : SymbolProcessorProvider {
     override fun create(environment: SymbolProcessorEnvironment): SymbolProcessor =
-        IfxServiceProcessor(environment)
+        IfxServiceIndexProcessor(environment)
 }
