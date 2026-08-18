@@ -1,7 +1,7 @@
 {
-  "name": "@ifx/rpc-client-jsonrpc",
+  "name": "@ifx/rpc-sdk",
   "version": "0.0.8",
-  "description": "JSON-RPC over HTTP TypeScript client for iFX RPC services",
+  "description": "Protocol-neutral TypeScript SDK runtime for iFX RPC services",
   "license": "UNLICENSED",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -10,10 +10,8 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/*.test.cjs"
-  },
-  "dependencies": {
-    "@ifx/rpc-client": "0.0.8"
+    "test": "npm run build",
+    "test:generated": "tsc -p ../tsconfig.generated.json"
   },
   "devDependencies": {
     "@types/node": "26.1.2",
