@@ -7,7 +7,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/carbide-ifx/carbide.git",
-    "directory": "typescript/ifx-rpc-sdk-rsocket"
+    "directory": "typescript/rpc-sdk-rsocket"
   },
   "publishConfig": {
     "access": "public"

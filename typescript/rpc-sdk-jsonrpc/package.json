@@ -1,13 +1,13 @@
 {
-  "name": "@carbide-ifx/rpc-sdk-http",
+  "name": "@carbide-ifx/rpc-sdk-jsonrpc",
   "version": "0.1.0",
-  "description": "Conventional HTTP transport for Carbide gateway SDKs",
+  "description": "JSON-RPC transport for the Carbide TypeScript SDK",
   "license": "Apache-2.0",
   "homepage": "https://github.com/carbide-ifx/carbide",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/carbide-ifx/carbide.git",
-    "directory": "typescript/ifx-rpc-sdk-http"
+    "directory": "typescript/rpc-sdk-jsonrpc"
   },
   "publishConfig": {
     "access": "public"
