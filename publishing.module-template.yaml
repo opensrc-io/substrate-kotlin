@@ -5,7 +5,9 @@ settings:
     group: io.carbide-ifx
     version: 0.1.0
     enabled: true
-    mavenCentral: enabled
+    mavenCentral:
+      enabled: true
+      publishingMode: auto
     signArtifacts: true
     publishSources: true
     pom:
