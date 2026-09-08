@@ -44,10 +44,10 @@ class IfxDirectDescriptorIrGenerationExtension : IrGenerationExtension {
             if (hostClass != null && hostCompanion != null) {
                 val hostIntrinsics = hostCompanion.owner.functions
                     .filter { it.name.asString() == "registerService" }
-                    .associateBy { it.regularParameterName() }
+                    .associateBy { it.regularParameterNames() }
                 val hostTargets = hostClass.owner.functions
                     .filter { it.name.asString() == "registerService" && it.acceptsDescriptor() }
-                    .associateBy { it.regularParameterName(excludingDescriptor = true) }
+                    .associateBy { it.regularParameterNames(excludingDescriptor = true) }
                 hostIntrinsics.forEach { (parameterName, intrinsic) ->
                     hostTargets[parameterName]?.let { target -> put(intrinsic.symbol, target.symbol) }
                 }
@@ -170,8 +170,8 @@ private fun org.jetbrains.kotlin.ir.declarations.IrSimpleFunction.acceptsDescrip
     parameters.any { it.kind == IrParameterKind.Regular && it.type.classFqName == DESCRIPTOR_TYPE }
 
 @OptIn(UnsafeDuringIrConstructionAPI::class)
-private fun org.jetbrains.kotlin.ir.declarations.IrSimpleFunction.regularParameterName(
+private fun org.jetbrains.kotlin.ir.declarations.IrSimpleFunction.regularParameterNames(
     excludingDescriptor: Boolean = false,
-): Name? = parameters.singleOrNull {
+): List<Name> = parameters.filter {
     it.kind == IrParameterKind.Regular && (!excludingDescriptor || it.type.classFqName != DESCRIPTOR_TYPE)
-}?.name
+}.map { it.name }

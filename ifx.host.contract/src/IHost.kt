@@ -56,11 +56,26 @@ interface IHost {
     val name: String
     val state: HostState
 
-    fun <T : IService> registerService(descriptor: ServiceDescriptor<T>, instance: T): IHost
+    /** Registers a startup-owned instance. Tags are nonblank and unique within the contract. */
+    fun <T : IService> registerService(descriptor: ServiceDescriptor<T>, instance: T, tag: String = "service"): IHost
+    suspend fun <T : IService> registerService(
+        descriptor: ServiceDescriptor<T>,
+        tag: String,
+        factory: suspend () -> T,
+    ): IHost
+
     suspend fun <T : IService> registerService(
         descriptor: ServiceDescriptor<T>,
         factory: suspend () -> T,
-    ): IHost
+    ): IHost = registerService(descriptor, "service", factory)
+
+    /**
+     * Selects a registered implementation for subsequent invocations; also sets the startup selection.
+     * Defaults to "service" when present, otherwise to the sole implementation. Multiple alternatives
+     * without "service" require an explicit selection before startup. In-flight calls and
+     * streams retain their selected instance. All implementations share the host lifetime.
+     */
+    fun setActiveImplementation(serviceInterface: String, tag: String): IHost
 
     suspend fun start(): IHost
     suspend fun stop(): IHost
@@ -74,8 +89,13 @@ interface IHost {
     fun onStop(action: () -> Unit): IHost
 
     companion object {
-        inline fun <reified T : IService> IHost.registerService(instance: T): IHost =
+        inline fun <reified T : IService> IHost.registerService(instance: T, tag: String = "service"): IHost =
             missingIfxCompilerPlugin()
+
+        suspend inline fun <reified T : IService> IHost.registerService(
+            tag: String,
+            noinline factory: suspend () -> T,
+        ): IHost = missingIfxCompilerPlugin()
 
         suspend inline fun <reified T : IService> IHost.registerService(noinline factory: suspend () -> T): IHost =
             missingIfxCompilerPlugin()

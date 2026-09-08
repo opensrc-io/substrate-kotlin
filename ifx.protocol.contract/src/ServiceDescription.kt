@@ -27,6 +27,15 @@ data class ServiceCatalog(
     val name: String,
     val services: List<ServiceDescription>,
     val listeners: List<ProtocolListenerDescription> = emptyList(),
+    val implementations: List<ServiceImplementationDescription> = emptyList(),
+)
+
+/** Host registrations, separate from the contract schema shared by every implementation. */
+@Serializable
+data class ServiceImplementationDescription(
+    val serviceInterface: String,
+    val tag: String,
+    val active: Boolean,
 )
 
 @Serializable

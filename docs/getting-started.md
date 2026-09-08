@@ -286,3 +286,42 @@ snippet differ.
   direction, and the [module catalog](module-catalog.md) for what each module owns.
 - See the root [README](../README.md) for custom hosts, endpoint projections, gateways, TypeScript
   generation, container images, context propagation, tracing, and proxy lifetime details.
+
+## Switching service implementations
+
+Services may register multiple instances of the same contract using distinct, case-sensitive tags.
+The optional `tag` defaults to `"service"`, so existing registrations need no changes:
+
+```kotlin
+host.registerService<IGreeter>(Greeter())
+host.registerService<IGreeter>(GreeterSimulator(), tag = "simulator")
+host.start()
+```
+
+Factory registration also
+supports tags: `host.registerService<IGreeter>(tag = "simulator") { GreeterSimulator() }`.
+Factories run during registration, exactly as before; services are not created per request.
+
+The `"service"` implementation is automatically active when registered, regardless of registration order.
+An explicit `setActiveImplementation(address, tag)` selection takes precedence. Without `"service"`, a
+single implementation is automatically active; multiple alternatives require an explicit startup selection.
+Use `ifx.protocol.contract.serviceAddressOf<T>()` to obtain the contract address.
+Blank tags, duplicate tags within a contract, and selection of unknown services or tags are rejected.
+
+After startup, change the active implementation through the same host method or the Service
+Explorer's **Implementation** control on the service page. The actuator exposes
+`setActiveImplementation(ImplementationSelection(serviceInterface, tag))` and returns the updated
+catalog. This is a host-wide control affecting all callers of that contract on that host; expose the
+actuator only to callers that should have that control. Changes are in memory and startup configuration
+applies again after restart. Hosts and replicas switch independently.
+
+Proxy factory usage and RPC addresses are unchanged. The host selects the active implementation once
+at invocation entry. Existing calls finish on their original implementation, and streams retain their
+selection until completion or cancellation. A cold stream selects when collection starts. A later
+invocation, including a downstream call, uses that host's then-active implementation.
+
+All registered implementations start with the host and stop with it; switching does not start or stop
+instances or transfer their state. Implementations with background work must account for this lifecycle.
+The catalog lists each registration's tag and active status separately from the shared contract schema.
+Health reports identify every implementation by contract and tag; host readiness and liveness aggregate
+only the active implementations.

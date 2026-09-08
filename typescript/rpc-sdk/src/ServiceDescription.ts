@@ -4,6 +4,13 @@ export interface IfxServiceCatalog {
   readonly name: string;
   readonly services: readonly IfxServiceDescription[];
   readonly listeners: readonly IfxProtocolListenerDescription[];
+  readonly implementations?: readonly IfxServiceImplementationDescription[];
+}
+
+export interface IfxServiceImplementationDescription {
+  readonly serviceInterface: string;
+  readonly tag: string;
+  readonly active: boolean;
 }
 
 export interface IfxProtocolListenerDescription {

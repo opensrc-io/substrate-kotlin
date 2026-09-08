@@ -67,6 +67,10 @@ const styles = `
   .service-head h1 { font-size: clamp(34px, 4vw, 52px); }
   .service-meta { max-width: 420px; text-align: right; }
   .service-meta .address { display: block; margin-top: 6px; }
+  .implementation-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px 32px; border-top: 1px solid #aeb9b1; }
+  .implementation-controls[hidden] { display: none; }
+  .implementation-controls select, .implementation-controls button { padding: 7px 10px; border: 1px solid #899b8e; border-radius: 4px; background: #fff; }
+  .implementation-status { color: #526159; font-size: 13px; }
   .service-contract { padding: 0 32px 32px; border-top: 1px solid color-mix(in srgb, var(--service-accent) 40%, transparent); background: color-mix(in srgb, var(--service-tint) 88%, #59635d); }
   .service-logs { padding: 29px 32px 32px; border-top: 1px solid #35443b; background: #111914; color: #dce7df; }
   .logs-intro { display: flex; align-items: end; justify-content: space-between; gap: 24px; }
@@ -178,6 +182,8 @@ interface HostHealth {
   readonly services: readonly ServiceHealth[];
 }
 interface ServiceHealth {
+  readonly tag?: string;
+  readonly active?: boolean;
   readonly serviceInterface: string;
   readonly ready: boolean;
   readonly live: boolean;
@@ -209,6 +215,13 @@ class ActuatorClient {
 
   catalog(): Promise<IfxServiceCatalog> {
     return this.binding.requestResponse<IfxServiceCatalog>("catalog()");
+  }
+
+  setActiveImplementation(serviceInterface: string, tag: string): Promise<IfxServiceCatalog> {
+    return this.binding.requestResponse<IfxServiceCatalog>(
+      "setActiveImplementation(ifx.actuator.ImplementationSelection)",
+      { serviceInterface, tag },
+    );
   }
 
   health(): Promise<HostHealth> {
@@ -367,6 +380,7 @@ function renderService(catalog: IfxServiceCatalog, service: IfxServiceDescriptio
           <div><div class="eyebrow">${escapeHtml(serviceTypeLabel(kind))}</div><h1>${escapeHtml(service.name)}</h1></div>
           <div class="service-meta"><span class="stereotype">RSocket endpoint</span><span class="address">${escapeHtml(service.address)}</span></div>
         </header>
+        <form class="implementation-controls" aria-label="Implementation selection" hidden></form>
         <div class="service-contract">
           <div class="operations-intro">
             <div><div class="eyebrow">Contract</div><h2>Operations</h2></div>
@@ -384,6 +398,7 @@ function renderService(catalog: IfxServiceCatalog, service: IfxServiceDescriptio
       </section>
     </div>`);
 
+  connectImplementationControls(catalog, service);
   connectServiceLogs(service);
   const container = app.querySelector<HTMLElement>(".operations");
   if (!container) return;
@@ -394,6 +409,55 @@ function renderService(catalog: IfxServiceCatalog, service: IfxServiceDescriptio
     return;
   }
   for (const operation of operations) container.append(renderOperation(service, operation, definitions));
+}
+
+function connectImplementationControls(catalog: IfxServiceCatalog, service: IfxServiceDescription): void {
+  const form = app.querySelector<HTMLFormElement>(".implementation-controls");
+  if (!form) return;
+  let busy = false;
+  const render = () => {
+    const implementations = catalog.implementations?.filter((item) => item.serviceInterface === service.address) ?? [];
+    form.hidden = implementations.length === 0;
+    if (form.hidden) return;
+    const active = implementations.find((item) => item.active)?.tag;
+    form.innerHTML = `
+      <label for="implementation-tag">Implementation</label>
+      <select id="implementation-tag" name="tag" ${implementations.length < 2 ? "disabled" : ""}>
+        ${implementations.map((item) => `<option value="${escapeHtml(item.tag)}" ${item.active ? "selected" : ""}>${escapeHtml(item.tag)}</option>`).join("")}
+      </select>
+      <button type="submit" ${implementations.length < 2 ? "disabled" : ""}>Make active</button>
+      <button type="button" class="implementation-refresh">Refresh</button>
+      <span class="implementation-status" role="status">Active: ${escapeHtml(active ?? "Unknown")}</span>`;
+    form.querySelector(".implementation-refresh")?.addEventListener("click", () => void update());
+  };
+  const update = async (tag?: string) => {
+    if (busy) return;
+    busy = true;
+    form.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select").forEach((control) => control.disabled = true);
+    let actuator: ActuatorClient | undefined;
+    try {
+      actuator = await ActuatorClient.connect();
+      const updated = tag === undefined ? await actuator.catalog() : await actuator.setActiveImplementation(service.address, tag);
+      Object.assign(catalog, updated);
+      if (form.isConnected) render();
+    } catch (error) {
+      if (form.isConnected) {
+        render();
+        const status = form.querySelector<HTMLElement>(".implementation-status");
+        if (status) status.textContent = messageOf(error);
+      }
+    } finally {
+      busy = false;
+      actuator?.close();
+    }
+  };
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const select = form.querySelector<HTMLSelectElement>("select");
+    if (select) void update(select.value);
+  });
+  render();
+  void update();
 }
 
 function connectServiceLogs(service: IfxServiceDescription): void {
@@ -486,7 +550,7 @@ async function loadServiceStatuses(catalog: IfxServiceCatalog): Promise<void> {
   try {
     actuator = await ActuatorClient.connect();
     const health = await actuator.health();
-    const byService = new Map(health.services.map((service) => [service.serviceInterface, service]));
+    const byService = new Map(health.services.filter((service) => service.active !== false).map((service) => [service.serviceInterface, service]));
     for (const card of app.querySelectorAll<HTMLElement>(".service-card[data-service-index]")) {
       const service = catalog.services[Number(card.dataset.serviceIndex)];
       const pill = card.querySelector<HTMLElement>(".service-status");

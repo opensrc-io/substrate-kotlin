@@ -14,6 +14,7 @@ import ifx.protocol.contract.Message
 import ifx.protocol.contract.ProtocolListenerDescription
 import ifx.protocol.contract.ServiceCatalog
 import ifx.protocol.contract.ServiceDescriptor
+import ifx.protocol.contract.ServiceImplementationDescription
 import ifx.protocol.contract.ServiceKind
 import ifx.protocol.contract.interceptors.ContextInterceptor
 import ifx.protocol.contract.interceptors.UnhandledExceptionInterceptor
@@ -47,6 +48,8 @@ class Host(
     private val drainDelay: Duration = ZERO,
     private val requestDrainTimeout: Duration = 20.seconds,
 ) : IHost {
+    private val implementations = mutableMapOf<String, ImplementationBinding>()
+    private val explicitSelections = mutableSetOf<String>()
     private val endpoints = mutableListOf<Endpoint>()
     private val registeredServices = mutableListOf<RegisteredService>()
     private val startedServiceLifecycles = mutableListOf<IServiceLifecycle>()
@@ -129,10 +132,12 @@ class Host(
     override fun <T : IService> registerService(
         descriptor: ServiceDescriptor<T>,
         instance: T,
+        tag: String,
     ): IHost = apply {
         check(state == HostState.NEW) { "Services can only be registered before the host starts" }
-        require(registeredServices.none { it.address == descriptor.address }) {
-            "A service address may only be registered once per host: ${descriptor.address}"
+        require(tag.isNotBlank()) { "Implementation tag must not be blank" }
+        require(registeredServices.none { it.address == descriptor.address && it.tag == tag }) {
+            "An implementation tag may only be registered once per service: ${descriptor.address} [$tag]"
         }
         val serviceBinding = descriptor.bind(instance)
         val serviceLogScope = ServiceLogScope(
@@ -165,14 +170,32 @@ class Host(
                 mandatoryInterceptors.withAdditional(additionalInterceptors),
                 serviceBinding,
             )
-        endpoints += Endpoint(interceptorBinding, descriptor.description)
-        registeredServices += RegisteredService(descriptor.address, instance as? IServiceLifecycle)
+        val routing = implementations.getOrPut(descriptor.address) {
+            ImplementationBinding(tag, interceptorBinding).also {
+                endpoints += Endpoint(it, descriptor.description)
+            }
+        }
+        routing.register(tag, interceptorBinding)
+        if (tag == "service" && descriptor.address !in explicitSelections) routing.select(tag)
+        registeredServices += RegisteredService(descriptor.address, tag, instance as? IServiceLifecycle)
     }
 
     override suspend fun <T : IService> registerService(
         descriptor: ServiceDescriptor<T>,
+        tag: String,
         factory: suspend () -> T,
-    ): IHost = registerService(descriptor, factory())
+    ): IHost = registerService(descriptor, factory(), tag)
+
+    override fun setActiveImplementation(serviceInterface: String, tag: String): IHost = apply {
+        check(state == HostState.NEW || state == HostState.READY) {
+            "Implementations can only be selected before startup or while the host is ready"
+        }
+        val routing = requireNotNull(implementations[serviceInterface]) {
+            "Unknown service: $serviceInterface"
+        }
+        routing.select(tag)
+        if (state == HostState.NEW) explicitSelections += serviceInterface
+    }
 
     override fun addInterceptors(vararg i: IInterceptor): IHost = apply {
         check(endpoints.isEmpty()) { "Interceptors must be added before services are registered" }
@@ -186,6 +209,11 @@ class Host(
 
     override suspend fun start(): IHost = apply {
         check(state == HostState.NEW) { "Host can only be started once; current state is $state" }
+        implementations.forEach { (address, routing) ->
+            require(routing.size == 1 || "service" in routing.tags || address in explicitSelections) {
+                "Select an active implementation before starting service $address"
+            }
+        }
         state = HostState.STARTING
         try {
             registeredServices.mapNotNull(RegisteredService::lifecycle).forEach { lifecycle ->
@@ -274,21 +302,22 @@ class Host(
     }
 
     override suspend fun health(): HostHealth {
+        val activeTags = implementations.mapValues { it.value.activeTag }
         val services = coroutineScope {
             registeredServices.map { service ->
-                async { service.healthSnapshot() }
+                async { service.healthSnapshot(activeTags[service.address] == service.tag) }
             }.awaitAll()
         }
         return HostHealth(
             state = state,
-            ready = state == HostState.READY && services.all(ServiceHealthSnapshot::ready),
+            ready = state == HostState.READY && services.filter(ServiceHealthSnapshot::active).all(ServiceHealthSnapshot::ready),
             live = state != HostState.FAILED && state != HostState.STOPPED &&
-                services.all(ServiceHealthSnapshot::live),
+                services.filter(ServiceHealthSnapshot::active).all(ServiceHealthSnapshot::live),
             services = services,
         )
     }
 
-    private suspend fun RegisteredService.healthSnapshot(): ServiceHealthSnapshot {
+    private suspend fun RegisteredService.healthSnapshot(active: Boolean): ServiceHealthSnapshot {
         val health = lifecycle?.let { lifecycle ->
             try {
                 withTimeoutOrNull(healthCheckTimeout) { lifecycle.health() }
@@ -308,6 +337,8 @@ class Host(
             ready = health.ready,
             live = health.live,
             detail = health.detail,
+            tag = tag,
+            active = active,
         )
     }
 
@@ -315,6 +346,10 @@ class Host(
         name = name,
         services = endpoints.map(Endpoint::description),
         listeners = boundListeners,
+        implementations = implementations.flatMap { (address, routing) ->
+            val active = routing.activeTag
+            routing.tags.map { tag -> ServiceImplementationDescription(address, tag, tag == active) }
+        },
     )
 
     private fun createServer(config: ProtocolListener): RunningServer {
@@ -361,6 +396,7 @@ class Host(
 
     private data class RegisteredService(
         val address: String,
+        val tag: String,
         val lifecycle: IServiceLifecycle?,
     )
 

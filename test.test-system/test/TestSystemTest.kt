@@ -7,6 +7,9 @@ import co.touchlab.kermit.Severity
 import engine.pricing.contract.IPricingEngine
 import engine.pricing.contract.IPricingEngineDescriptor
 import engine.pricing.service.PricingEngine
+import ifx.actuator.IActuator
+import ifx.actuator.ImplementationSelection
+import ifx.host.IHost.Companion.registerService
 import ifx.actuator.LogTail
 import ifx.actuator.LogTailSeverity
 import ifx.host.Host
@@ -67,6 +70,49 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 class TestSystemTest {
+    @Test
+    fun `existing proxies on both transports follow actuator implementation switches`() = runBlocking {
+        val host = Host.development()
+        host.registerService<IPricingEngine>(object : IPricingEngine {
+            override suspend fun calculatePriceNok(productId: String) = 100
+        })
+        host.registerService<IPricingEngine>(tag = "simulator") {
+            object : IPricingEngine {
+                override suspend fun calculatePriceNok(productId: String) = 200
+            }
+        }
+        // Exercise the instance intrinsic with an explicit tag as well as the factory intrinsic.
+        host.registerService<IPricingEngine>(object : IPricingEngine {
+            override suspend fun calculatePriceNok(productId: String) = 300
+        }, tag = "emulator")
+        host.start()
+        val rsocket = RSocketProxyFactory.forHost(host)
+        val jsonrpc = JsonRpcProxyFactory.forHost(host)
+        try {
+            val socketPricing = rsocket.create<IPricingEngine>()
+            val jsonPricing = jsonrpc.create<IPricingEngine>()
+            val actuator = rsocket.create<IActuator>()
+            assertEquals(100, socketPricing.calculatePriceNok("item"))
+            assertEquals(100, jsonPricing.calculatePriceNok("item"))
+            val catalog = actuator.setActiveImplementation(
+                ImplementationSelection(IPricingEngineDescriptor.address, "simulator"),
+            )
+            assertEquals("simulator", catalog.implementations.single {
+                it.serviceInterface == IPricingEngineDescriptor.address && it.active
+            }.tag)
+            assertEquals(1, catalog.services.count { it.address == IPricingEngineDescriptor.address })
+            assertEquals(200, socketPricing.calculatePriceNok("item"))
+            assertEquals(200, jsonPricing.calculatePriceNok("item"))
+            actuator.setActiveImplementation(ImplementationSelection(IPricingEngineDescriptor.address, "emulator"))
+            assertEquals(300, socketPricing.calculatePriceNok("item"))
+            assertEquals(300, jsonPricing.calculatePriceNok("item"))
+        } finally {
+            rsocket.close()
+            jsonrpc.close()
+            host.stop()
+        }
+    }
+
     @Test
     fun `test system logs its service explorer address on startup`() = runBlocking {
         val logWriter = HostLogWriter()

@@ -5,6 +5,7 @@ import access.product.contract.IProductAccessDescriptor
 import access.product.contract.Product
 import access.product.contract.ProductCriteria
 import access.product.contract.ProductId
+import ifx.host.IHost.Companion.registerService
 import ifx.host.Host
 import ifx.host.IServerProtocol
 import ifx.context.Context
@@ -49,6 +50,17 @@ class SubsystemHostTest {
         assertTrue(dependencyServiceDescriptor.address.isNotBlank())
         assertEquals("Service Host", host.name)
         assertEquals(listOf("IActuator"), host.serviceCatalog().services.map { it.name })
+    }
+
+    @Test
+    fun `compiler plugin preserves optional and explicit implementation tags`() = runBlocking {
+        val host = Host(NoopServerProtocol)
+        host.registerService<IProductAccess>(ProductAccessFixture)
+        host.registerService<IProductAccess>(ProductAccessFixture, tag = "simulator")
+        host.registerService<IProductAccess>(tag = "emulator") { ProductAccessFixture }
+        host.setActiveImplementation(IProductAccessDescriptor.address, "emulator")
+        assertEquals(listOf("service", "simulator", "emulator"), host.serviceCatalog().implementations.map { it.tag })
+        assertEquals("emulator", host.serviceCatalog().implementations.single { it.active }.tag)
     }
 
     @Test

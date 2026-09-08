@@ -16,4 +16,6 @@ data class ServiceHealthSnapshot(
     val ready: Boolean,
     val live: Boolean,
     val detail: String? = null,
+    val tag: String = "service",
+    val active: Boolean = true,
 )
