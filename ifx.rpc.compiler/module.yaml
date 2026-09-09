@@ -6,4 +6,4 @@ product: jvm/lib
 layout: maven-like
 
 dependencies:
-  - org.jetbrains.kotlin:kotlin-compiler-embeddable:2.4.10: compile-only
+  - org.jetbrains.kotlin:kotlin-compiler-embeddable:2.4.20: compile-only
