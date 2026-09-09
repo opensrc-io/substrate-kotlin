@@ -34,10 +34,35 @@ sealed interface Response<out T> {
     }
 }
 
-fun <T> Response<T>.getOrElse(provider: Failure.() -> T): T = when (this) {
+inline fun <T> Response<T>.getOrElse(provider: Failure.() -> T): T = when (this) {
     is Success -> value
     is Failure -> provider(this)
 }
+
+inline fun <T, R> Response<T>.map(transform: (T) -> R): Response<R> = when (this) {
+    is Success -> Success(transform(value))
+    is Failure -> this
+}
+
+inline fun <T, R> Response<T>.andThen(operation: (T) -> Response<R>): Response<R> = when (this) {
+    is Success -> operation(value)
+    is Failure -> this
+}
+
+inline fun <T, R> Response<List<T>>.mapEach(transform: (T) -> R): Response<List<R>> =
+    map { values -> values.map(transform) }
+
+inline fun <T, R> Response<List<T>>.andThenEach(operation: (T) -> Response<R>): Response<List<R>> =
+    andThen { values ->
+        val transformed = ArrayList<R>(values.size)
+        for (value in values) {
+            when (val result = operation(value)) {
+                is Success -> transformed.add(result.value)
+                is Failure -> return@andThen result
+            }
+        }
+        Success(transformed)
+    }
 
 inline fun <T> Response<T>.onFailure(action: (Failure) -> Unit): Response<T> = when (this) {
     is Success -> this
