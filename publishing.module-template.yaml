@@ -3,7 +3,7 @@ settings:
     version: 2.4.20
   publishing:
     group: io.carbide-ifx
-    version: 0.1.0
+    version: 0.1.1
     enabled: true
     mavenCentral:
       enabled: true

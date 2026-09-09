@@ -54,9 +54,9 @@ class OtlpHttpSpanExporterTest {
         )
         assertContains(
             requestBody,
-            "\"key\":\"telemetry.sdk.version\",\"value\":{\"stringValue\":\"0.1.0\"}",
+            "\"key\":\"telemetry.sdk.version\",\"value\":{\"stringValue\":\"0.1.1\"}",
         )
-        assertContains(requestBody, "\"scope\":{\"name\":\"ifx.telemetry.otel\",\"version\":\"0.1.0\"}")
+        assertContains(requestBody, "\"scope\":{\"name\":\"ifx.telemetry.otel\",\"version\":\"0.1.1\"}")
         assertContains(requestBody, "\"traceId\":\"4bf92f3577b34da6a3ce929d0e0e4736\"")
         assertContains(requestBody, "\"spanId\":\"00f067aa0ba902b7\"")
         assertContains(requestBody, "\"traceState\":\"vendor=value\"")

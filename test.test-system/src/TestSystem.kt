@@ -65,7 +65,7 @@ fun main(): Unit = runBlocking {
         resource = TelemetryResource(
             serviceName = "test-system",
             serviceNamespace = "carbide",
-            serviceVersion = "0.1.0",
+            serviceVersion = "0.1.1",
             deploymentEnvironmentName = "local",
         ),
         rpcMetrics = rpcMetrics,

@@ -1,7 +1,7 @@
 # Getting started with Carbide
 
 This walkthrough creates one contract, hosts an implementation, and calls it through a typed proxy.
-It uses the standard subsystem composition. The examples assume Carbide version `0.1.0`, matching the
+It uses the standard subsystem composition. The examples assume Carbide version `0.1.1`, matching the
 current repository configuration.
 
 ## 1. Create a contract module
@@ -17,10 +17,10 @@ settings:
   kotlin:
     ksp:
       processors:
-        - io.carbide-ifx:ifx.contract.ksp:0.1.0
+        - io.carbide-ifx:ifx.contract.ksp:0.1.1
 
 dependencies:
-  - io.carbide-ifx:ifx.service:0.1.0
+  - io.carbide-ifx:ifx.service:0.1.1
 ```
 
 Define an interface extending `IService`. Request and response models that cross the wire must be
@@ -61,14 +61,14 @@ settings:
   kotlin:
     ksp:
       processors:
-        - io.carbide-ifx:ifx.subsystem.ksp:0.1.0
+        - io.carbide-ifx:ifx.subsystem.ksp:0.1.1
     compilerPlugins:
       - id: ifx.rpc.compiler
-        dependency: io.carbide-ifx:ifx.rpc.compiler:0.1.0
+        dependency: io.carbide-ifx:ifx.rpc.compiler:0.1.1
 
 dependencies:
   - ../greeter.contract
-  - io.carbide-ifx:ifx.subsystem:0.1.0
+  - io.carbide-ifx:ifx.subsystem:0.1.1
 ```
 
 `ifx.subsystem` is the single normal runtime dependency. It exports the host, protocols, proxy

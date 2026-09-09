@@ -51,7 +51,7 @@ as their single Carbide runtime dependency:
 
 ```yaml
 dependencies:
-  - io.carbide-ifx:ifx.subsystem:0.1.0
+  - io.carbide-ifx:ifx.subsystem:0.1.1
 ```
 
 It exports the host, RSocket and JSON-RPC protocols and proxy factories,
@@ -624,7 +624,7 @@ settings:
   kotlin:
     ksp:
       processors:
-        - io.carbide-ifx:ifx.contract.ksp:0.1.0
+        - io.carbide-ifx:ifx.contract.ksp:0.1.1
 ```
 
 A subsystem's KSP run reads the reachable contract indexes and generates one Kotlin
@@ -638,12 +638,12 @@ settings:
   kotlin:
     ksp:
       processors:
-        - io.carbide-ifx:ifx.subsystem.ksp:0.1.0
+        - io.carbide-ifx:ifx.subsystem.ksp:0.1.1
         # Optional: generate TypeScript contracts and wire types.
-        - io.carbide-ifx:ifx.rpc.typescript.ksp:0.1.0
+        - io.carbide-ifx:ifx.rpc.typescript.ksp:0.1.1
     compilerPlugins:
       - id: ifx.rpc.compiler
-        dependency: io.carbide-ifx:ifx.rpc.compiler:0.1.0
+        dependency: io.carbide-ifx:ifx.rpc.compiler:0.1.1
 ```
 
 The subsystem dependency graph is the contract manifest. Contract modules depend only on

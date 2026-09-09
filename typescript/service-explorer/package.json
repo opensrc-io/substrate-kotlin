@@ -1,14 +1,14 @@
 {
   "name": "@carbide-ifx/service-explorer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "scripts": {
     "build": "tsc -p tsconfig.json --noEmit && node build.mjs",
     "dev": "tsc -p tsconfig.json --noEmit && node dev.mjs"
   },
   "dependencies": {
-    "@carbide-ifx/rpc-sdk": "0.1.0",
-    "@carbide-ifx/rpc-sdk-rsocket": "0.1.0"
+    "@carbide-ifx/rpc-sdk": "0.1.1",
+    "@carbide-ifx/rpc-sdk-rsocket": "0.1.1"
   },
   "devDependencies": {
     "esbuild": "0.25.8",

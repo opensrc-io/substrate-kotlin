@@ -1,6 +1,6 @@
 {
   "name": "@carbide-ifx/rpc-sdk-rsocket",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "RSocket transport for the Carbide TypeScript SDK",
   "license": "Apache-2.0",
   "homepage": "https://github.com/carbide-ifx/carbide",
@@ -22,7 +22,7 @@
     "test": "npm run build && node --test test/*.test.cjs"
   },
   "dependencies": {
-    "@carbide-ifx/rpc-sdk": "0.1.0",
+    "@carbide-ifx/rpc-sdk": "0.1.1",
     "buffer": "6.0.3",
     "rsocket-composite-metadata": "1.0.0-alpha.3",
     "rsocket-core": "1.0.0-alpha.3",

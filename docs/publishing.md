@@ -34,17 +34,27 @@ first because every transport depends on that exact version.
 
 ## Release command
 
-After the Central namespace and credentials are configured, publish a manually reviewed deployment:
+After the Central namespace and credentials are configured, publish the release:
 
 ```shell
-./kotlin publish mavenCentral
+./kotlin publish mavenCentral \
+  -m ifx.actuator -m ifx.context -m ifx.contract.ksp \
+  -m ifx.gateway -m ifx.gateway.contract -m ifx.gateway.ktor \
+  -m ifx.gateway.typescript -m ifx.host -m ifx.host.contract \
+  -m ifx.host.webapp -m ifx.logging -m ifx.protocol.contract \
+  -m ifx.protocol.jsonrpc -m ifx.protocol.rsocket -m ifx.proxy.factory \
+  -m ifx.rpc.compiler -m ifx.rpc.schema.ksp -m ifx.rpc.typescript.ksp \
+  -m ifx.service -m ifx.service.explorer -m ifx.stdlib \
+  -m ifx.subsystem -m ifx.subsystem.ksp -m ifx.telemetry.otel \
+  -m ifx.test
 ```
 
-Use `./kotlin publish local` to validate the complete signed publication locally. These unqualified
-commands select all modules with publishing enabled.
+Use the same module list with `local` instead of `mavenCentral` to validate the complete signed
+publication locally. The explicit list excludes the build plugins and test modules: an unqualified
+Maven Central publication currently rejects those modules with Kotlin Toolchain 0.12.1.
 
-The default Maven Central publishing mode is manual. Do not enable automatic release until a manual
-deployment has been validated in the Central Portal.
+This repository configures `publishingMode: auto`: the command uploads, validates, and publishes the
+release. Verify the final Central deployment state and remote artifact availability before tagging it.
 
 After authenticating npm with access to the `@carbide-ifx` scope, publish the TypeScript runtime and
 transports:
