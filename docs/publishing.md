@@ -32,37 +32,71 @@ The public npm surface is `@carbide-ifx/rpc-sdk`, `@carbide-ifx/rpc-sdk-rsocket`
 `@carbide-ifx/rpc-sdk-jsonrpc`, and `@carbide-ifx/rpc-sdk-http`. Publish the protocol-neutral runtime
 first because every transport depends on that exact version.
 
-## Release command
+## Release commands
 
-After the Central namespace and credentials are configured, publish the release:
-
-```shell
-./kotlin publish mavenCentral \
-  -m ifx.actuator -m ifx.context -m ifx.contract.ksp \
-  -m ifx.gateway -m ifx.gateway.contract -m ifx.gateway.ktor \
-  -m ifx.gateway.typescript -m ifx.host -m ifx.host.contract \
-  -m ifx.host.webapp -m ifx.logging -m ifx.protocol.contract \
-  -m ifx.protocol.jsonrpc -m ifx.protocol.rsocket -m ifx.proxy.factory \
-  -m ifx.rpc.compiler -m ifx.rpc.schema.ksp -m ifx.rpc.typescript.ksp \
-  -m ifx.service -m ifx.service.explorer -m ifx.stdlib \
-  -m ifx.subsystem -m ifx.subsystem.ksp -m ifx.telemetry.otel \
-  -m ifx.test
-```
-
-Use the same module list with `local` instead of `mavenCentral` to validate the complete signed
-publication locally. The explicit list excludes the build plugins and test modules: an unqualified
-Maven Central publication currently rejects those modules with Kotlin Toolchain 0.12.1.
-
-This repository configures `publishingMode: auto`: the command uploads, validates, and publishes the
-release. Verify the final Central deployment state and remote artifact availability before tagging it.
-
-After authenticating npm with access to the `@carbide-ifx` scope, publish the TypeScript runtime and
-transports:
+Use the root script from any working directory:
 
 ```shell
-cd typescript
-npm publish --workspace @carbide-ifx/rpc-sdk
-npm publish --workspace @carbide-ifx/rpc-sdk-rsocket
-npm publish --workspace @carbide-ifx/rpc-sdk-jsonrpc
-npm publish --workspace @carbide-ifx/rpc-sdk-http
+./publish                       # Show options; do nothing
+./publish all                   # Maven Central, then npm
+./publish npm                   # npm only
+./publish mavenCentral          # Maven Central only
+./publish local                 # Signed Maven local publication and npm tarballs
+./publish local --dry-run       # Preview local commands; no credentials needed
 ```
+
+`--dry-run` works with each mode (`all`, `npm`, `mavenCentral`, and `local`), before or after the
+mode name. Without a mode, including with only `--dry-run`, the script shows help and exits.
+
+The script builds the TypeScript packages and bundled Service Explorer first. For Maven it bootstraps
+`ifx.rpc.compiler` into Maven local before compiling consumers, then explicitly selects modules that
+reference `publishing.module-template.yaml`. This excludes the test modules and build plugins that
+Toolchain 0.12.1 rejects in an unqualified Central publication. Local npm tarballs go to
+`build/npm-release/`. The script stops on the first failed command; it does not bump versions, commit,
+push, or tag. Tests should already have passed for the release commit.
+
+For Maven, the script finds your existing GPG secret signing key and asks privately for its passphrase
+(press Enter for an unencrypted key). If several usable keys exist, it shows a numbered selection.
+Set `signing.keyId` in the local credentials file or `CARBIDE_SIGNING_KEY_ID` in the environment to a
+fingerprint to skip that selection. It exports the key directly into
+memory and passes the key and passphrase only to the Kotlin publishing processes; no private-key file
+is created. A missing key or failed export stops the script before building or publishing.
+
+For automation, you can still supply `KOTLIN_TOOLCHAIN_SIGNING_KEY` and
+`KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE`; set the latter to an empty string for an unencrypted key.
+These also avoid the terminal prompt. `--dry-run` never accesses GPG or prompts.
+
+Set up the local credentials file:
+
+```shell
+cp -n repository-credentials.properties.example repository-credentials.properties
+chmod 600 repository-credentials.properties
+```
+
+Fill in `mavenCentral.username` and `mavenCentral.password` with your Central user-token credentials,
+and optionally `signing.keyId` with your GPG fingerprint. The file is Git-ignored. Store neither the
+private key nor its passphrase there; the script reads only these three properties.
+
+The script accepts literal single-line `key=value` entries, with optional whitespace before the key
+and value, and lines starting with `#` or `!` as comments. Do not quote values or use Java properties
+escapes or continuations. Characters such as `=`, `$`, and `#` inside values are literal. Other
+properties are ignored, so repository credentials used by the toolchain can coexist in this file.
+This loading is provided by `./publish`; direct `./kotlin publish` commands still need the environment
+variables. Help, dry runs, and npm-only publication do not read the file.
+
+Environment variables override file values, including explicitly empty values:
+
+- `KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME`: Central user-token username, for `mavenCentral` and `all`.
+- `KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD`: Central user-token password, for `mavenCentral` and `all`.
+- `CARBIDE_SIGNING_KEY_ID`: GPG fingerprint.
+
+Central credentials are passed only to Kotlin publishing processes, not npm lifecycle scripts.
+
+For npm, run `npm login` first. `all` checks npm authentication and required Maven variables before
+publishing anything. Keep the terminal interactive if npm requests browser or one-time-password
+authentication. Maven uses `publishingMode: auto`: uploading is followed by validation and publication.
+
+If a release stops partway through, check which packages are already published before retrying.
+The script does not skip existing versions or roll back successful publications. You can resume npm
+at a particular package with `npm publish --workspace @carbide-ifx/<package>` from `typescript/`.
+Verify remote Maven/npm availability and a clean consumer before tagging the release.

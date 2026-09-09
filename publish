@@ -1,0 +1,238 @@
+#!/usr/bin/env bash
+set +x # Never trace signing material, even when invoked with bash -x.
+set -euo pipefail
+
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+mode=
+dry_run=false
+mode_set=false
+
+usage() {
+    cat <<'EOF'
+Usage: ./publish <all|npm|mavenCentral|local> [--dry-run]
+
+  all           Publish to Maven Central, then npm.
+  npm           Publish the four public npm packages, core first.
+  mavenCentral  Publish Maven artifacts to Maven Central.
+  local         Publish signed Maven artifacts locally and pack npm tarballs.
+
+With no mode, print this help without running any commands.
+
+  --dry-run  Print commands without executing them or checking credentials.
+
+Maven modes export your existing GPG key and privately prompt for its passphrase.
+Copy repository-credentials.properties.example to repository-credentials.properties
+for Central credentials and a GPG fingerprint. Environment variables override it:
+CARBIDE_SIGNING_KEY_ID, KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME and
+KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD.
+For automation, existing KOTLIN_TOOLCHAIN_SIGNING_KEY and
+KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE variables are also supported.
+For npm publication, authenticate with npm login first.
+EOF
+}
+
+for argument in "$@"; do
+    case "$argument" in
+        all|npm|mavenCentral|local)
+            if "$mode_set"; then echo "Specify only one publishing mode." >&2; exit 2; fi
+            mode="$argument"
+            mode_set=true
+            ;;
+        --dry-run) dry_run=true ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "Unknown argument: $argument" >&2; usage >&2; exit 2 ;;
+    esac
+done
+
+if ! "$mode_set"; then usage; exit 0; fi
+
+run() {
+    printf '+'
+    printf ' %q' "$@"
+    printf '\n'
+    if ! "$dry_run"; then "$@"; fi
+}
+
+require_variable() {
+    if [[ -z "${!1:-}" ]]; then
+        echo "Missing credential: $1 (set it in the environment or repository-credentials.properties)." >&2
+        exit 1
+    fi
+}
+
+load_credentials() {
+    local file="$root/repository-credentials.properties" line key value variable
+    [[ -f "$file" ]] || return 0
+    # Read literal single-line key=value entries. Never execute this local file.
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%$'\r'}"
+        line="${line#"${line%%[![:space:]]*}"}"
+        case "$line" in ''|\#*|\!*) continue ;; esac
+        [[ "$line" == *=* ]] || continue
+        key="${line%%=*}"
+        key="${key%"${key##*[![:space:]]}"}"
+        case "$key" in
+            mavenCentral.username) variable=KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME ;;
+            mavenCentral.password) variable=KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD ;;
+            signing.keyId) variable=CARBIDE_SIGNING_KEY_ID ;;
+            *) continue ;;
+        esac
+        value="${line#*=}"
+        value="${value#"${value%%[![:space:]]*}"}"
+        # An explicitly set (even empty) environment value takes precedence.
+        if [[ -z "${!variable+x}" ]]; then
+            printf -v "$variable" '%s' "$value"
+        fi
+    done < "$file"
+}
+
+open_terminal() {
+    if ! { exec 3<>/dev/tty; } 2>/dev/null; then
+        echo "Signing needs a terminal. For automation, set the signing key and passphrase variables (empty passphrase for an unencrypted key)." >&2
+        exit 1
+    fi
+}
+
+prepare_signing() {
+    local key_id="${CARBIDE_SIGNING_KEY_ID:-}" listing fingerprint choice
+    local fingerprints=()
+    signing_key="${KOTLIN_TOOLCHAIN_SIGNING_KEY:-}"
+    signing_passphrase="${KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE:-}"
+    local passphrase_supplied="${KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE+x}"
+    # Only Kotlin publishing subprocesses receive these secrets, not npm build scripts.
+    unset KOTLIN_TOOLCHAIN_SIGNING_KEY KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE
+
+    if [[ -z "$signing_key" ]]; then
+        command -v gpg >/dev/null || { echo "Install GnuPG or supply KOTLIN_TOOLCHAIN_SIGNING_KEY." >&2; exit 1; }
+        if [[ -z "$key_id" ]]; then
+            listing="$(gpg --batch --with-colons --list-secret-keys)"
+            while IFS= read -r fingerprint; do
+                [[ -n "$fingerprint" ]] && fingerprints+=("$fingerprint")
+            done < <(printf '%s\n' "$listing" | awk -F: '
+                $1 == "sec" { usable = $2 !~ /[red]/ && $12 ~ /[sS]/ && $12 !~ /D/; next }
+                $1 == "fpr" && usable { print $10; usable = 0 }
+            ')
+            case "${#fingerprints[@]}" in
+                0) echo "No usable secret signing key found in GPG. Import your existing private-key backup first." >&2; exit 1 ;;
+                1) key_id="${fingerprints[0]}" ;;
+                *)
+                    open_terminal
+                    gpg --list-secret-keys --keyid-format LONG >&3
+                    for ((choice=0; choice<${#fingerprints[@]}; choice++)); do
+                        printf '%d) %s\n' "$((choice+1))" "${fingerprints[choice]}" >&3
+                    done
+                    printf 'Signing key number: ' >&3
+                    IFS= read -r choice <&3
+                    if [[ ! "$choice" =~ ^[1-9][0-9]*$ ]] || [[ ${#choice} -gt 6 ]] || ((choice > ${#fingerprints[@]})); then
+                        echo "Invalid signing key selection." >&2; exit 1
+                    fi
+                    key_id="${fingerprints[choice-1]}"
+                    exec 3>&-
+                    ;;
+            esac
+        fi
+        printf 'Using GPG signing key %s\n' "$key_id"
+    fi
+
+    if [[ -z "$passphrase_supplied" ]]; then
+        open_terminal
+        if ! IFS= read -r -s -p 'Signing key passphrase (Enter if none): ' signing_passphrase <&3 2>&3; then
+            printf '\n' >&3
+            echo "Signing passphrase entry cancelled." >&2; exit 1
+        fi
+        printf '\n' >&3
+        exec 3>&-
+    fi
+    if [[ -z "$signing_key" ]]; then
+        if ! signing_key="$(printf '%s\n' "$signing_passphrase" | gpg --batch --yes \
+            --pinentry-mode loopback --passphrase-fd 0 --armor --export-secret-keys "$key_id")"; then
+            echo "Could not export the signing key. Check the selected key and passphrase." >&2
+            exit 1
+        fi
+        [[ -n "$signing_key" ]] || { echo "GPG exported no secret key." >&2; exit 1; }
+    fi
+}
+
+run_maven() {
+    if "$dry_run"; then
+        run ./kotlin "$@"
+    else
+        (
+            export KOTLIN_TOOLCHAIN_SIGNING_KEY="$signing_key"
+            export KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE="$signing_passphrase"
+            export KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME="$central_username"
+            export KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD="$central_password"
+            run ./kotlin "$@"
+        )
+    fi
+}
+
+cd "$root"
+modules=()
+for manifest in "$root"/*/module.yaml; do
+    if grep -q 'publishing.module-template.yaml' "$manifest"; then
+        module="${manifest%/module.yaml}"
+        modules+=(-m "${module##*/}")
+    fi
+done
+if [[ ${#modules[@]} -eq 0 ]]; then echo "No publishable Maven modules found." >&2; exit 1; fi
+
+npm_packages=(rpc-sdk rpc-sdk-rsocket rpc-sdk-jsonrpc rpc-sdk-http)
+
+# Check both registries before an 'all' release can publish anything.
+if ! "$dry_run" && [[ "$mode" != npm ]]; then
+    load_credentials
+    if [[ "$mode" != local ]]; then
+        require_variable KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME
+        require_variable KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD
+    fi
+fi
+
+# Keep registry tokens out of npm lifecycle scripts as well.
+central_username="${KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME:-}"
+central_password="${KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD:-}"
+unset KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD
+
+if ! "$dry_run"; then
+    if [[ "$mode" == npm ]]; then
+        unset KOTLIN_TOOLCHAIN_SIGNING_KEY KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE
+    else
+        prepare_signing
+    fi
+fi
+
+cd "$root/typescript"
+if [[ "$mode" == npm || "$mode" == all ]]; then
+    run npm whoami --registry=https://registry.npmjs.org
+fi
+run npm ci
+run npm run build
+
+if [[ "$mode" != npm ]]; then
+    cd "$root"
+    # Consuming modules resolve this plugin from Maven local during compilation.
+    run_maven publish -m ifx.rpc.compiler local
+    repository=mavenCentral
+    if [[ "$mode" == local ]]; then repository=local; fi
+    run_maven publish "$repository" "${modules[@]}"
+fi
+
+cd "$root/typescript"
+if [[ "$mode" == local ]]; then
+    run mkdir -p "$root/build/npm-release"
+    for package in "${npm_packages[@]}"; do
+        run npm pack --workspace "@carbide-ifx/$package" --pack-destination "$root/build/npm-release"
+    done
+elif [[ "$mode" == npm || "$mode" == all ]]; then
+    for package in "${npm_packages[@]}"; do
+        run npm publish --workspace "@carbide-ifx/$package" --registry=https://registry.npmjs.org --access=public
+    done
+fi
+
+if "$dry_run"; then
+    echo "Dry run complete; no commands executed."
+elif [[ "$mode" == local ]]; then
+    echo "Local publication complete. npm tarballs: $root/build/npm-release"
+else
+    echo "Publish commands completed. Verify remote availability before tagging the release."
+fi
