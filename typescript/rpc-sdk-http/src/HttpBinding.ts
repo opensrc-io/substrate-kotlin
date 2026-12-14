@@ -1,18 +1,18 @@
 import {
-  IfxBindingBase,
+  SubstrateBindingBase,
   GatewayError,
   type GatewayFailure,
-  type IfxBindingOptions,
-  type IfxOutboundCall,
-  type IfxServiceConstructor,
-  type IfxMessage,
-} from "@carbide-ifx/rpc-sdk";
+  type SubstrateBindingOptions,
+  type SubstrateOutboundCall,
+  type SubstrateServiceConstructor,
+  type SubstrateMessage,
+} from "@opensrc/substrate-rpc-sdk";
 
-export type { GatewayFailure } from "@carbide-ifx/rpc-sdk";
+export type { GatewayFailure } from "@opensrc/substrate-rpc-sdk";
 
 export type HttpRequestHeaders = HeadersInit | (() => HeadersInit | Promise<HeadersInit>);
 
-export interface HttpBindingOptions extends IfxBindingOptions {
+export interface HttpBindingOptions extends SubstrateBindingOptions {
   readonly url: string;
   readonly fetch?: typeof globalThis.fetch;
   readonly requestHeaders?: HttpRequestHeaders;
@@ -28,10 +28,10 @@ export class GatewayHttpError extends GatewayError {
   }
 }
 
-export class HttpBinding extends IfxBindingBase {
+export class HttpBinding extends SubstrateBindingBase {
   static serviceUrl(baseUrl: string, serviceAddress: string): string {
-    if (baseUrl.length === 0) throw new Error("The iFX HTTP base URL cannot be empty");
-    if (serviceAddress.length === 0) throw new Error("The iFX gateway address cannot be empty");
+    if (baseUrl.length === 0) throw new Error("The Substrate HTTP base URL cannot be empty");
+    if (serviceAddress.length === 0) throw new Error("The Substrate gateway address cannot be empty");
     const encodedAddress = serviceAddress.split("/").map(encodeURIComponent).join("/");
     return `${baseUrl.replace(/\/+$/, "")}/api/${encodedAddress}`;
   }
@@ -44,9 +44,13 @@ export class HttpBinding extends IfxBindingBase {
     if (!this.fetch) throw new Error("Gateway HTTP requires a Fetch API implementation");
   }
 
-  close(): void {}
+  private readonly lifetime = new AbortController();
 
-  protected exchange(call: IfxOutboundCall): AsyncIterable<IfxMessage> {
+  close(): void {
+    this.lifetime.abort();
+  }
+
+  protected exchange(call: SubstrateOutboundCall): AsyncIterable<SubstrateMessage> {
     switch (call.interaction) {
       case "fireAndForget":
         return this.fireAndForgetExchange(call);
@@ -57,18 +61,18 @@ export class HttpBinding extends IfxBindingBase {
     }
   }
 
-  private async *fireAndForgetExchange(call: IfxOutboundCall): AsyncIterable<IfxMessage> {
+  private async *fireAndForgetExchange(call: SubstrateOutboundCall): AsyncIterable<SubstrateMessage> {
     const response = await this.send(call);
     if (response.status !== 202) await throwFailure(response, call.operation);
   }
 
-  private async *requestResponseExchange(call: IfxOutboundCall): AsyncIterable<IfxMessage> {
+  private async *requestResponseExchange(call: SubstrateOutboundCall): AsyncIterable<SubstrateMessage> {
     const response = await this.send(call);
     if (!response.ok) await throwFailure(response, call.operation);
     yield { header: "{}", body: await response.text() };
   }
 
-  private async *requestStreamExchange(call: IfxOutboundCall): AsyncIterable<IfxMessage> {
+  private async *requestStreamExchange(call: SubstrateOutboundCall): AsyncIterable<SubstrateMessage> {
     const response = await this.send(call);
     if (!response.ok) await throwFailure(response, call.operation);
     if (!response.body) throw new Error(`Stream from ${call.operation} contains no response body`);
@@ -95,7 +99,9 @@ export class HttpBinding extends IfxBindingBase {
     if (!terminal) throw new Error(`Stream from ${call.operation} ended without a terminal event`);
   }
 
-  private async send(call: IfxOutboundCall): Promise<Response> {
+  private async send(call: SubstrateOutboundCall): Promise<Response> {
+    const signal = this.lifetime.signal;
+    if (signal.aborted) throw new Error("HTTP binding is closed");
     const configured = this.options.requestHeaders;
     const requestHeaders = typeof configured === "function" ? await configured() : configured;
     const headers = new Headers(requestHeaders);
@@ -103,6 +109,7 @@ export class HttpBinding extends IfxBindingBase {
     const encodedOperation = call.operation.split("/").map(encodeURIComponent).join("/");
     return this.fetch(`${this.options.url.replace(/\/+$/, "")}/${encodedOperation}`, {
       method: "POST",
+      signal,
       headers,
       body: call.message.body.length === 0 ? undefined : call.message.body,
     });
@@ -111,7 +118,7 @@ export class HttpBinding extends IfxBindingBase {
 
 export class HttpSdk {
   static async connect<Sdk>(
-    sdkConstructor: IfxServiceConstructor<Sdk>,
+    sdkConstructor: SubstrateServiceConstructor<Sdk>,
     baseUrl: string,
     options: Omit<HttpBindingOptions, "url"> = {},
   ): Promise<Sdk> {
@@ -166,7 +173,11 @@ async function* lines(stream: ReadableStream<Uint8Array>): AsyncIterable<string>
     buffered += decoder.decode();
     if (buffered.length > 0) yield buffered;
   } finally {
-    reader.releaseLock();
+    try {
+      await reader.cancel();
+    } finally {
+      reader.releaseLock();
+    }
   }
 }
 

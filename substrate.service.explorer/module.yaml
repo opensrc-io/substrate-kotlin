@@ -1,0 +1,12 @@
+apply: [ ../publishing.module-template.yaml, ../common.module-template.yaml ]
+description: Browser-based service catalog, request explorer, and live log viewer for Substrate hosts.
+
+product:
+  type: lib
+  platforms: [jvm, macosArm64]
+
+dependencies:
+  - ../substrate.host.contract: exported
+  - ../substrate.host.webapp: exported
+  - ../substrate.protocol.rsocket: exported
+  - io.ktor:ktor-server-core:3.6.2: exported

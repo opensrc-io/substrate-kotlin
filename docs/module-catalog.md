@@ -4,24 +4,24 @@ One entry per module in `project.yaml`. Each entry states what the module owns, 
 does not own, and what it depends on.
 
 Unless noted, a module is a Kotlin Multiplatform library targeting **JVM and macosArm64**, published
-to the `io.carbide-ifx` group at the version in `publishing.module-template.yaml`. Modules named `*.contract`
+to the `io.opensrc.substrate` group at the version in `publishing.module-template.yaml`. Modules named `*.contract`
 contain interfaces and serializable data only.
 
 ---
 
 ## Contract plane
 
-### `ifx.context`
+### `substrate.context`
 Ambient, immutable, serializable per-call state.
 
 Owns `Context`, a `CoroutineContext.Element` holding a `Map<String, JsonElement>` keyed by
 `@SerialName`. Values are serialized on `set`, so a system that does not know a value's type carries
-it through as opaque JSON. `Context.HEADER_KEY` (`"ifx.context"`) is the reserved message header.
+it through as opaque JSON. `Context.HEADER_KEY` (`"substrate.context"`) is the reserved message header.
 
-Does not own propagation — that is `ContextInterceptor` in `ifx.protocol.contract`. Has **no
-dependencies**; it is the bottom of the graph together with `ifx.logging`.
+Does not own propagation — that is `ContextInterceptor` in `substrate.protocol.contract`. Has **no
+dependencies**; it is the bottom of the graph together with `substrate.logging`.
 
-### `ifx.logging`
+### `substrate.logging`
 Structured logging vocabulary over Kermit.
 
 Owns `Log`, `LogTag` (the emitted structured record identity), `ServiceLogScope` (the ambient identity
@@ -31,11 +31,11 @@ The host supplies the authoritative registered service identity; the inherited s
 `AwesomeServiceImpl.Repository`. Installing a writer returns an idempotent removal handle, and an
 additional writer failure is reported through the standard writer without escaping into application code.
 
-Does not own retention or the log tail — those belong to `ifx.actuator`.
+Does not own retention or the log tail — those belong to `substrate.actuator`.
 
-### `ifx.service`
-The service programming model. This is the only Carbide module a pure contract module depends on; it
-exports the common context, logging, and standard-library facilities.
+### `substrate.service`
+The service programming model. This is the only Substrate module a pure contract module depends on; it
+exports logging for `IService.log`. Applications get context and stdlib from `substrate.subsystem`.
 
 Owns:
 - `IService` — the common service surface, including a stable logger per implementation class, and
@@ -47,9 +47,9 @@ Owns:
   request/response and waits for completion.
 - `Response<T>` / `ErrorCode` — an optional `Success | Failure(errors)` result type with a stable
   cross-language JSON shape.
-- `@IfxServiceIndex` — the annotation the build-time contract index is emitted as.
+- `@SubstrateServiceIndex` — the annotation the build-time contract index is emitted as.
 
-### `ifx.protocol.contract`
+### `substrate.protocol.contract`
 The transport-neutral RPC contract. **Depends on no transport library.**
 
 Owns:
@@ -65,11 +65,11 @@ Owns:
 - `IInterceptor`, `InterceptorCall` (carrying a `CallDirection`), `InterceptorChain`, and the single
   `InterceptorPipeline` that serves both sides of the transport.
 - Built-in interceptors: `ContextInterceptor` (mandatory), `UnhandledExceptionInterceptor`
-  (mandatory), and `Rot13Interceptor` (a worked example of a symmetric layer). Correlated RPC
+  (for local implementations). The test fixtures contain the example encoders. Correlated RPC
   logging is an option on `OpenTelemetryRpcInterceptor`.
 - `IClientProtocol`, `Endpoint`, `ServiceEndpoint`, `ProtocolException`, `RpcFormat`.
 
-### `ifx.host.contract`
+### `substrate.host.contract`
 The hosting contract. Exports `ktor-server-core` because `IServerProtocol.install` receives a Ktor
 `Application`.
 
@@ -79,15 +79,16 @@ Owns `IHost`, `IServerProtocol`, `ProtocolListener`, `EndpointSource`,
 `EndpointSource` is the seam that lets a listener serve something other than the registered service
 set — the mechanism behind embedded gateways.
 
-### `ifx.gateway.contract`
-Owns `GatewayProjection`, the `gateway { }` DSL (`expose`, `only`, `named`), `GatewayFailure`, and
+### `substrate.gateway.contract`
+Owns `GatewayProjection`, the `gateway { }` DSL (`expose`, `exposeAll`, `only`, `named`), the public
+description with reachable types, `GatewayFailure`, and
 `GatewayProjectionProvider` — the interface the build-time projection index implements.
 
 ---
 
 ## Runtime plane
 
-### `ifx.host`
+### `substrate.host`
 `Host` — the reference `IHost`. Uses Ktor CIO.
 
 Owns listener construction and binding (port `0` resolves at startup), the service registry, the
@@ -98,7 +99,7 @@ installation, and `serviceCatalog()`.
 Validates at construction: at least one listener, unique listener ids, and no duplicate explicit
 ports. Extensions belong to their listener, so there is nothing to reconcile.
 
-### `ifx.proxy.factory`
+### `substrate.proxy.factory`
 Owns `IProxyFactory` — `create(descriptor)`, `at(endpoint)`, `addInterceptors`, `close` — plus the
 reified `create<T>()` intrinsic that fails with an explicit message when the compiler plugin is
 absent, and the one implementation behind it.
@@ -108,7 +109,7 @@ absent, and the one implementation behind it.
 state also owns the binding cache and terminal, idempotent close lifecycle. The cache is keyed by
 `(ServiceEndpoint?, address)`, so every destination and service pair reuses one binding.
 
-### `ifx.protocol.rsocket`
+### `substrate.protocol.rsocket`
 RSocket over WebSocket, server and client. Supports all three interaction types.
 
 Owns `RSocketServerProtocol` (id `"rsocket"`), `RSocketClientProtocol`, `RSocketSetupAuthenticator`
@@ -117,52 +118,53 @@ anything the client supplied), metadata encoding, keep-alive defaults, and Kermi
 
 One RSocket route per service address. `SUBSYSTEM_KEEP_ALIVE` is the backend-to-backend default;
 each connection carries its own window, so browsers keep a more generous one.
-`RSocketProxyFactory.forHost(host)` reads the resolved RSocket port and copies the host's interceptors
+`RSocketProxyFactory.forHost(host)` resolves the RSocket port at proxy creation and copies host interceptors
 onto the client.
 
-### `ifx.protocol.jsonrpc`
+### `substrate.protocol.jsonrpc`
 JSON-RPC 2.0 over HTTP, server and client. Id `"json-rpc"`. Supports notifications
 (fire-and-forget) and request/response. A `Flow`-returning operation **fails explicitly** — JSON-RPC
 has no standard streaming interaction.
-`JsonRpcProxyFactory.forHost(host)` reads the resolved JSON-RPC port and copies the host's interceptors
+`JsonRpcProxyFactory.forHost(host)` resolves the JSON-RPC port at proxy creation and copies host interceptors
 onto the client.
 
-### `ifx.gateway`
+### `substrate.gateway`
 `GatewayProjection.bind(resolve)` turns a projection into a single `Endpoint` whose `IBinding` routes
 `"{service}/{operation}"` to a target binding. `endpointSource()` publishes that endpoint as an
 `EndpointSource`, resolving each service to a locally registered binding or to an explicitly
-configured remote target. Also merges the projected services' type descriptions into one schema.
+configured remote target. Binding reuses the description computed by the projection.
 
-### `ifx.gateway.ktor`
+### `substrate.gateway.ktor`
 `GatewayHttpServerProtocol` (id `"gateway-http"`) — the conventional HTTP adapter, deliberately
 separate from JSON-RPC. Publishes `POST /api/{surface}/{manager}/{operation}`, NDJSON event streams
 (`next` / `complete` / `error`), a `GatewayAuthenticator` seam, and `GET /api/{surface}/openapi.json`.
 `OpenApi.kt` renders OpenAPI 3.1 from the runtime wire schema.
 
-### `ifx.gateway.typescript`
+### `substrate.gateway.typescript`
 `renderTypeScriptSdk()` — a protocol-neutral TypeScript SDK for one projection, with manager
 namespaces, only the projected operations, and the generated DTO shapes preserved.
 
-### `ifx.actuator`
+### `substrate.actuator`
 The diagnostics utility service.
 
 Owns `IActuator : IUtility` (`catalog()`, `health()`, `logTail(serviceInterface): Flow<LogTailEntry>`),
 `registerActuator()`, `LogTailStore` (a thread-safe per-service ring buffer, 500 entries by default),
 `LogTailWriter` (the Kermit writer that retains structured entries and drops plain framework tags),
-and `HealthEndpoints` — the host extension publishing `/ifx/health`, `/ifx/health/ready`,
-`/ifx/health/live`.
+and `HealthEndpoints` — the host extension publishing `/substrate/health`, `/substrate/health/ready`,
+`/substrate/health/live`.
 
-The installed `LogTail` store is process-wide: multiple actuators in one process deliberately expose
-the same retained service logs. Registration installs its writer once for the lifetime of the process.
+The store is process-wide and shares retention between hosts using the same service address.
+Each actuator accepts log subscriptions only for registered services. The actuator advertises and
+allows `setActiveImplementation` only when `allowImplementationSwitching` is enabled at registration.
 
 The actuator is reached through the ordinary service transport. There is no separate HTTP catalog or
 log-streaming endpoint.
 
-### `ifx.host.webapp`
+### `substrate.host.webapp`
 `WebApp` — a general host extension mounting a built web application directory on a listener. It
 knows nothing about RPC; it serves files an npm/Vite/esbuild build produced.
 
-### `ifx.service.explorer`
+### `substrate.service.explorer`
 `ServiceExplorer` — the host extension serving the bundled browser UI. Requires an **RSocket**
 listener, because the browser client invokes services and streams logs over RSocket. Reads the
 catalog from `IActuator.catalog()` and generates request controls from the runtime wire schema.
@@ -171,7 +173,7 @@ catalog from `IActuator.catalog()` and generates request controls from the runti
 compressed asset projection on Native (Native library resources require application-level packaging).
 An optional `developmentDirectory` delegates to `WebApp` instead.
 
-### `ifx.telemetry.otel`
+### `substrate.telemetry.otel`
 Tracing without a platform-specific OpenTelemetry SDK. `Tracer` is the shared primitive for manual,
 flow, RPC, and library instrumentation. It supports bounded span links for asynchronous, fan-out, and
 fan-in causality; `TelemetryRuntime` owns shared configuration and lifecycle.
@@ -190,14 +192,15 @@ method, server, port, scheme, status, and error attributes. It is installed expl
 export clients can remain uninstrumented and avoid recursive telemetry. Spans end after response
 headers are received rather than asynchronously following response-body consumption.
 
-### `ifx.subsystem`
+### `substrate.subsystem`
 The single runtime dependency for an application. It adds one development convenience —
-`Host.development()` — and re-exports the standard runtime set. The convenience host is unauthenticated
-and includes the actuator and Service Explorer; production applications compose `Host` explicitly.
+`Host.development()` — and re-exports the standard runtime set. It binds unauthenticated listeners to
+loopback and includes read-only diagnostics and Service Explorer by default. Production applications
+compose `Host` explicitly.
 The factory only assembles the host; suspending lifecycle work begins when `start()` is called.
 
-### `ifx.test`
-Shared test scaffolding: TestBalloon framework plus Kotest assertions, and Carbide-specific assertions.
+### `substrate.test`
+Shared test scaffolding: TestBalloon framework plus Kotest assertions, and Substrate-specific assertions.
 
 ---
 
@@ -208,20 +211,20 @@ produce. See [Code generation pipeline](code-generation.md).
 
 | Module | Product | Role |
 | --- | --- | --- |
-| `ifx.contract.ksp` | `jvm/lib` KSP processor | Emits one `@IfxServiceIndex` object per contract module |
-| `ifx.rpc.schema.ksp` | `jvm/lib` compiler library | Builds the one canonical service and wire-type model consumed by both KSP generators |
-| `ifx.subsystem.ksp` | `jvm/lib` KSP processor | Emits a `ServiceDescriptor` + proxy + server binding per reachable contract, and the gateway projection index |
-| `ifx.rpc.compiler` | `jvm/lib`, Kotlin IR plugin | Rewrites reified `registerService<T>` / `create<T>` to pass the generated descriptor; fills defaulted descriptor parameters |
-| `ifx.rpc.typescript.ksp` | `jvm/lib` KSP processor | Emits TypeScript service interfaces, request/response aliases, and all reachable serializable types |
-| `ifx.build.gateway` | `jvm/amper-plugin` | `gatewayArtifacts` task: writes `sdk.ts` + `openapi.json` per public gateway address, without starting a host |
-| `ifx.build.jib` | `jvm/amper-plugin` | `jibTar` / `jibDocker` / `jibPush`; non-root Java 21 distroless base, configurable extra directories |
+| `substrate.contract.ksp` | `jvm/lib` KSP processor | Emits one `@SubstrateServiceIndex` object per contract module |
+| `substrate.rpc.schema.ksp` | `jvm/lib` compiler library | Builds the one canonical service and wire-type model consumed by both KSP generators |
+| `substrate.subsystem.ksp` | `jvm/lib` KSP processor | Emits a `ServiceDescriptor` + proxy + server binding per reachable contract, and the gateway projection index |
+| `substrate.rpc.compiler` | `jvm/lib`, Kotlin IR plugin | Rewrites reified `registerService<T>` / `create<T>` to pass the generated descriptor; supplies omitted descriptors for the two actuator helpers |
+| `substrate.rpc.typescript.ksp` | `jvm/lib` KSP processor | Emits TypeScript service interfaces, request/response aliases, and all reachable serializable types |
+| `substrate.build.gateway` | `jvm/amper-plugin` | `gatewayArtifacts` task: writes `sdk.ts` + `openapi.json` per public gateway address, without starting a host |
+| `substrate.build.jib` | `jvm/amper-plugin` | `jibTar` / `jibDocker` / `jibPush`; non-root Java 21 distroless base, configurable extra directories |
 
 ---
 
 ## Utilities
 
-### `ifx.stdlib`
-Small cross-project helpers with no Carbide dependency: `IdGenerator`, `TimeSpan`, `DbConfig`,
+### `substrate.stdlib`
+Small cross-project helpers with no Substrate dependency: `IdGenerator`, `TimeSpan`, `DbConfig`,
 `CriteriaExtensions`. Multiplatform.
 
 ---
@@ -232,10 +235,10 @@ These modules are the executable specification of the framework and its module r
 
 | Module | Role |
 | --- | --- |
-| `test.service-contracts` | Contract-only module: `IProductAccess` (ResourceAccess), `IPricingEngine` (Engine), `ISalesManager` (Manager). Applies `ifx.contract.ksp` only |
+| `test.service-contracts` | Contract-only module: `IProductAccess` (ResourceAccess), `IPricingEngine` (Engine), `ISalesManager` (Manager) and `IWireFixture` (compatibility). Applies `substrate.contract.ksp` only |
 | `test.service-aggregation` | Proves multi-module descriptor aggregation, including per-platform source sets on JVM and Native |
-| `test.gateway` | Gateway projections plus RSocket and HTTP surface tests; enables the `ifx.build.gateway` plugin |
-| `test.test-system` | Runnable `jvm/app` subsystem with implementations, RPC interaction tests, actuator and logging tests; enables `ifx.build.jib` |
+| `test.gateway` | Gateway projections plus RSocket and HTTP surface tests; enables the `substrate.build.gateway` plugin |
+| `test.test-system` | Runnable `jvm/app` subsystem with implementations, RPC interaction tests, actuator and logging tests; enables `substrate.build.jib` |
 
 ---
 
@@ -245,8 +248,8 @@ An npm workspace under `typescript/`. See [TypeScript SDK](typescript-sdk.md).
 
 | Package | Role |
 | --- | --- |
-| `@carbide-ifx/rpc-sdk` | Protocol-neutral runtime: `IfxBinding`, generated-SDK contract, service descriptions, JSON serialization, headers, outbound interceptors. No network code |
-| `@carbide-ifx/rpc-sdk-rsocket` | RSocket over WebSocket. All three interaction types |
-| `@carbide-ifx/rpc-sdk-jsonrpc` | JSON-RPC 2.0 over Fetch. Notifications and request/response; streams fail explicitly |
-| `@carbide-ifx/rpc-sdk-http` | Conventional HTTP binding for a **gateway projection**. Separate from JSON-RPC because URLs, envelopes, errors, and streaming differ |
-| `service-explorer` | The Service Explorer frontend, bundled into `ifx.service.explorer` |
+| `@opensrc/substrate-rpc-sdk` | Protocol-neutral runtime: `SubstrateBinding`, generated-SDK contract, service descriptions, JSON serialization, headers, outbound interceptors. No network code |
+| `@opensrc/substrate-rpc-sdk-rsocket` | RSocket over WebSocket. All three interaction types |
+| `@opensrc/substrate-rpc-sdk-jsonrpc` | JSON-RPC 2.0 over Fetch. Notifications and request/response; streams fail explicitly |
+| `@opensrc/substrate-rpc-sdk-http` | Conventional HTTP binding for a **gateway projection**. Separate from JSON-RPC because URLs, envelopes, errors, and streaming differ |
+| `service-explorer` | The Service Explorer frontend, bundled into `substrate.service.explorer` |

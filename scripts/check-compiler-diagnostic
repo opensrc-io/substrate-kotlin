@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Exercise a genuine missing descriptor in a separate compilation without adding a broken module.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+project=$(mktemp -d "${TMPDIR:-/tmp}/substrate-missing-descriptor.XXXXXXXX")
+trap 'rm -rf "$project"' EXIT
+cp common.module-template.yaml publishing.module-template.yaml "$project/"
+printf 'modules:\n  - consumer\n' > "$project/project.yaml"
+for module in substrate.context substrate.logging substrate.service substrate.protocol.contract substrate.proxy.factory substrate.test; do
+    cp -R "$module" "$project/"
+    printf '  - %s\n' "$module" >> "$project/project.yaml"
+done
+mkdir -p "$project/consumer/src"
+cat > "$project/consumer/module.yaml" <<'YAML'
+product: jvm/lib
+repositories:
+  - id: local
+    resolve: true
+    url: mavenLocal
+dependencies:
+  - ../substrate.proxy.factory
+settings:
+  kotlin:
+YAML
+# Match the application compiler and plugin coordinates exactly, deliberately omitting KSP.
+sed -n '/^    version:/p; /^    compilerPlugins:/,/^$/p' test.service-aggregation/module.yaml >> "$project/consumer/module.yaml"
+cat > "$project/consumer/src/Missing.kt" <<'KOTLIN'
+package example
+import substrate.service.IService
+import substrate.proxy.factory.IProxyFactory
+import substrate.proxy.factory.create
+
+interface IMissing : IService
+fun missing(factory: IProxyFactory): IMissing = factory.create<IMissing>()
+KOTLIN
+if ./kotlin build --project-dir="$project" -m consumer -p jvm > "$project/diagnostic" 2>&1; then
+    echo "The compiler accepted a service with no generated descriptor" >&2
+    exit 1
+fi
+grep -Fq 'No generated Substrate descriptor found for example.IMissing' "$project/diagnostic" || {
+    cat "$project/diagnostic" >&2
+    exit 1
+}
+echo "Verified the missing-descriptor diagnostic"

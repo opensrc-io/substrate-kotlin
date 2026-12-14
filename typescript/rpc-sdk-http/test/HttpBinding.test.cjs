@@ -58,3 +58,38 @@ test("gateway error objects retain status and stable failure code", async () => 
     (error) => error instanceof GatewayHttpError && error.status === 401 && error.failure.code === "unauthorized",
   );
 });
+
+for (const [reason, event] of [["consumer exits", '{"type":"next","data":1}'], ["bad JSON", "{"]]) {
+  test(`cancels the HTTP reader when ${reason}`, async () => {
+    let cancelled = false;
+    const body = new ReadableStream({
+      start(controller) { controller.enqueue(new TextEncoder().encode(event + "\n")); },
+      cancel() { cancelled = true; },
+    });
+    const binding = new HttpBinding({ url: "/api", fetch: async () => new Response(body) });
+    async function consume() {
+      for await (const item of binding.requestStream("items")) {
+        assert.equal(item, 1);
+        break;
+      }
+    }
+    if (reason === "bad JSON") await assert.rejects(consume(), /invalid NDJSON/);
+    else await consume();
+    assert.equal(cancelled, true);
+    assert.equal(body.locked, false);
+  });
+}
+
+test("closing cancels outstanding fetches and rejects future exchanges", async () => {
+  const binding = new HttpBinding({
+    url: "/api",
+    fetch: (_, { signal }) => new Promise((_, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason));
+    }),
+  });
+  const pending = binding.requestResponse("items");
+  await new Promise(resolve => setImmediate(resolve));
+  binding.close();
+  await assert.rejects(pending, { name: "AbortError" });
+  await assert.rejects(binding.requestResponse("items"), /closed/);
+});

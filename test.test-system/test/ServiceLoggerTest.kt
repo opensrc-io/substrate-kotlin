@@ -2,8 +2,8 @@ package test
 
 import access.product.contract.IProductAccessDescriptor
 import access.product.service.ProductAccessEmulator
-import ifx.protocol.contract.IBinding
-import ifx.protocol.contract.Message
+import substrate.protocol.contract.IBinding
+import substrate.protocol.contract.Message
 import kotlinx.coroutines.flow.Flow
 import kotlin.test.Test
 import kotlin.test.assertEquals

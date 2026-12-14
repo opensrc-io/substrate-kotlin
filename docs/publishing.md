@@ -1,7 +1,7 @@
-# Publishing Carbide
+# Publishing Substrate
 
 Publication is opt-in. A module is part of the supported Maven surface only when its `module.yaml`
-applies `publishing.module-template.yaml`. The template supplies the shared `io.carbide-ifx`
+applies `publishing.module-template.yaml`. The template supplies the shared `io.opensrc.substrate`
 coordinates, Maven Central signing, sources, license, developer, website, and SCM metadata. Each
 published module supplies its own description.
 
@@ -9,28 +9,39 @@ published module supplies its own description.
 
 The public Maven surface is:
 
-- Core contracts: `ifx.context`, `ifx.logging`, `ifx.service`, `ifx.protocol.contract`,
-  `ifx.host.contract`, and `ifx.gateway.contract`.
-- Runtime: `ifx.host`, `ifx.host.webapp`, `ifx.protocol.jsonrpc`, `ifx.protocol.rsocket`,
-  `ifx.proxy.factory`, `ifx.gateway`,
-  `ifx.gateway.ktor`, `ifx.gateway.typescript`, `ifx.actuator`, `ifx.service.explorer`,
-  `ifx.telemetry.otel` and `ifx.subsystem`.
-- Build-time libraries: `ifx.contract.ksp`, `ifx.rpc.schema.ksp`, `ifx.subsystem.ksp`,
-  `ifx.rpc.compiler`, and `ifx.rpc.typescript.ksp`.
-- Supporting libraries: `ifx.test` and `ifx.stdlib`.
+- Core contracts: `substrate.context`, `substrate.logging`, `substrate.service`, `substrate.protocol.contract`,
+  `substrate.host.contract`, and `substrate.gateway.contract`.
+- Runtime: `substrate.host`, `substrate.host.webapp`, `substrate.protocol.jsonrpc`, `substrate.protocol.rsocket`,
+  `substrate.proxy.factory`, `substrate.gateway`,
+  `substrate.gateway.ktor`, `substrate.gateway.typescript`, `substrate.actuator`, `substrate.service.explorer`,
+  `substrate.telemetry.otel` and `substrate.subsystem`.
+- Build-time libraries: `substrate.contract.ksp`, `substrate.rpc.schema.ksp`, `substrate.subsystem.ksp`,
+  `substrate.rpc.compiler`, and `substrate.rpc.typescript.ksp`.
+- Supporting libraries: `substrate.test` and `substrate.stdlib`.
 
 ## Deliberately excluded
 
 - `test.*` modules are executable specifications and examples, not supported dependencies.
-- `ifx.build.gateway` and `ifx.build.jib` are Kotlin Toolchain plugins rather than Maven library
+- `substrate.build.gateway` and `substrate.build.jib` are Kotlin Toolchain plugins rather than Maven library
   modules. Their distribution needs a separate plugin publication path.
 - TypeScript packages under `typescript/` use npm publication rather than Maven Central.
 
 ## npm packages
 
-The public npm surface is `@carbide-ifx/rpc-sdk`, `@carbide-ifx/rpc-sdk-rsocket`,
-`@carbide-ifx/rpc-sdk-jsonrpc`, and `@carbide-ifx/rpc-sdk-http`. Publish the protocol-neutral runtime
-first because every transport depends on that exact version.
+Publish `@opensrc/substrate-rpc-sdk` first. The three transports depend on that exact version.
+
+- `@opensrc/substrate-rpc-sdk-rsocket`
+- `@opensrc/substrate-rpc-sdk-jsonrpc`
+- `@opensrc/substrate-rpc-sdk-http`
+
+## Local verification
+
+Run `./scripts/verify` from the checkout, or `./scripts/verify --native` on Apple silicon with full
+Xcode. The script installs a fresh unsigned compiler plugin in Maven local and checks that a consumer
+missing its descriptor reports the correct compiler error. It then tests the JVM modules, generates
+gateway artifacts, installs locked npm dependencies, checks generated SDKs, and compares the Explorer
+client and assets with fresh output. The workflow uses Node 26. The unsigned bootstrap uses an isolated
+copy of the plugin project with Central disabled. Release signing settings are unchanged.
 
 ## Release commands
 
@@ -49,15 +60,15 @@ Use the root script from any working directory:
 mode name. Without a mode, including with only `--dry-run`, the script shows help and exits.
 
 The script builds the TypeScript packages and bundled Service Explorer first. For Maven it bootstraps
-`ifx.rpc.compiler` into Maven local before compiling consumers, then explicitly selects modules that
-reference `publishing.module-template.yaml`. This excludes the test modules and build plugins that
-Toolchain 0.12.1 rejects in an unqualified Central publication. Local npm tarballs go to
+`substrate.rpc.compiler` into Maven local before compiling consumers, then explicitly selects modules that
+reference `publishing.module-template.yaml`. This excludes test modules and local build plugins
+from the Maven release. Local npm tarballs go to
 `build/npm-release/`. The script stops on the first failed command; it does not bump versions, commit,
 push, or tag. Tests should already have passed for the release commit.
 
 For Maven, the script finds your existing GPG secret signing key and asks privately for its passphrase
 (press Enter for an unencrypted key). If several usable keys exist, it shows a numbered selection.
-Set `signing.keyId` in the local credentials file or `CARBIDE_SIGNING_KEY_ID` in the environment to a
+Set `signing.keyId` in the local credentials file or `SUBSTRATE_SIGNING_KEY_ID` in the environment to a
 fingerprint to skip that selection. It exports the key directly into
 memory and passes the key and passphrase only to the Kotlin publishing processes; no private-key file
 is created. A missing key or failed export stops the script before building or publishing.
@@ -88,7 +99,7 @@ Environment variables override file values, including explicitly empty values:
 
 - `KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME`: Central user-token username, for `mavenCentral` and `all`.
 - `KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD`: Central user-token password, for `mavenCentral` and `all`.
-- `CARBIDE_SIGNING_KEY_ID`: GPG fingerprint.
+- `SUBSTRATE_SIGNING_KEY_ID`: GPG fingerprint.
 
 Central credentials are passed only to Kotlin publishing processes, not npm lifecycle scripts.
 
@@ -97,6 +108,7 @@ publishing anything. Keep the terminal interactive if npm requests browser or on
 authentication. Maven uses `publishingMode: auto`: uploading is followed by validation and publication.
 
 If a release stops partway through, check which packages are already published before retrying.
-The script does not skip existing versions or roll back successful publications. You can resume npm
-at a particular package with `npm publish --workspace @carbide-ifx/<package>` from `typescript/`.
+The script does not skip existing versions or roll back successful publications. To resume with a
+single package, run a command such as `npm publish --workspace @opensrc/substrate-rpc-sdk-http`
+from `typescript/`.
 Verify remote Maven/npm availability and a clean consumer before tagging the release.

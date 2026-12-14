@@ -23,7 +23,7 @@ With no mode, print this help without running any commands.
 Maven modes export your existing GPG key and privately prompt for its passphrase.
 Copy repository-credentials.properties.example to repository-credentials.properties
 for Central credentials and a GPG fingerprint. Environment variables override it:
-CARBIDE_SIGNING_KEY_ID, KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME and
+SUBSTRATE_SIGNING_KEY_ID, KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME and
 KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD.
 For automation, existing KOTLIN_TOOLCHAIN_SIGNING_KEY and
 KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE variables are also supported.
@@ -74,7 +74,7 @@ load_credentials() {
         case "$key" in
             mavenCentral.username) variable=KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME ;;
             mavenCentral.password) variable=KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD ;;
-            signing.keyId) variable=CARBIDE_SIGNING_KEY_ID ;;
+            signing.keyId) variable=SUBSTRATE_SIGNING_KEY_ID ;;
             *) continue ;;
         esac
         value="${line#*=}"
@@ -94,7 +94,7 @@ open_terminal() {
 }
 
 prepare_signing() {
-    local key_id="${CARBIDE_SIGNING_KEY_ID:-}" listing fingerprint choice
+    local key_id="${SUBSTRATE_SIGNING_KEY_ID:-}" listing fingerprint choice
     local fingerprints=()
     signing_key="${KOTLIN_TOOLCHAIN_SIGNING_KEY:-}"
     signing_passphrase="${KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE:-}"
@@ -177,7 +177,12 @@ for manifest in "$root"/*/module.yaml; do
 done
 if [[ ${#modules[@]} -eq 0 ]]; then echo "No publishable Maven modules found." >&2; exit 1; fi
 
-npm_packages=(rpc-sdk rpc-sdk-rsocket rpc-sdk-jsonrpc rpc-sdk-http)
+npm_packages=(
+    @opensrc/substrate-rpc-sdk
+    @opensrc/substrate-rpc-sdk-rsocket
+    @opensrc/substrate-rpc-sdk-jsonrpc
+    @opensrc/substrate-rpc-sdk-http
+)
 
 # Check both registries before an 'all' release can publish anything.
 if ! "$dry_run" && [[ "$mode" != npm ]]; then
@@ -211,7 +216,7 @@ run npm run build
 if [[ "$mode" != npm ]]; then
     cd "$root"
     # Consuming modules resolve this plugin from Maven local during compilation.
-    run_maven publish -m ifx.rpc.compiler local
+    run_maven publish -m substrate.rpc.compiler local
     repository=mavenCentral
     if [[ "$mode" == local ]]; then repository=local; fi
     run_maven publish "$repository" "${modules[@]}"
@@ -221,11 +226,11 @@ cd "$root/typescript"
 if [[ "$mode" == local ]]; then
     run mkdir -p "$root/build/npm-release"
     for package in "${npm_packages[@]}"; do
-        run npm pack --workspace "@carbide-ifx/$package" --pack-destination "$root/build/npm-release"
+        run npm pack --workspace "$package" --pack-destination "$root/build/npm-release"
     done
 elif [[ "$mode" == npm || "$mode" == all ]]; then
     for package in "${npm_packages[@]}"; do
-        run npm publish --workspace "@carbide-ifx/$package" --registry=https://registry.npmjs.org --access=public
+        run npm publish --workspace "$package" --registry=https://registry.npmjs.org --access=public
     done
 fi
 

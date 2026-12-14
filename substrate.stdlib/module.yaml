@@ -1,0 +1,10 @@
+apply: [ ../publishing.module-template.yaml, ../common.module-template.yaml ]
+
+description: Small multiplatform Kotlin utilities shared by Substrate applications.
+
+product:
+  type: lib
+  platforms: [jvm, macosArm64]
+
+dependencies:
+  - org.jetbrains.kotlinx:kotlinx-datetime:0.8.0-0.6.x-compat: exported

@@ -12,17 +12,17 @@ import {
 } from "rsocket-composite-metadata";
 import { WebsocketClientTransport } from "rsocket-websocket-client";
 import {
-  IfxBindingBase,
+  SubstrateBindingBase,
   decodeGatewayError,
-  type IfxBindingOptions,
-  type IfxOutboundCall,
-  type IfxServiceConstructor,
-  type IfxMessage,
-} from "@carbide-ifx/rpc-sdk";
+  type SubstrateBindingOptions,
+  type SubstrateOutboundCall,
+  type SubstrateServiceConstructor,
+  type SubstrateMessage,
+} from "@opensrc/substrate-rpc-sdk";
 
-const IFX_HEADER_MIME_TYPE = "application/x-ifx-header";
+const SUBSTRATE_HEADER_MIME_TYPE = "application/x-substrate-header";
 
-export type RSocketBindingRuntimeOptions = IfxBindingOptions;
+export type RSocketBindingRuntimeOptions = SubstrateBindingOptions;
 
 export interface RSocketBindingOptions extends RSocketBindingRuntimeOptions {
   readonly url: string;
@@ -33,7 +33,7 @@ export interface RSocketBindingOptions extends RSocketBindingRuntimeOptions {
   readonly setupData?: string | (() => string | Promise<string>);
 }
 
-export class RSocketBinding extends IfxBindingBase {
+export class RSocketBinding extends SubstrateBindingBase {
   static async connect(options: RSocketBindingOptions): Promise<RSocketBinding> {
     const configuredSetupData = options.setupData;
     const setupData = typeof configuredSetupData === "function"
@@ -56,8 +56,8 @@ export class RSocketBinding extends IfxBindingBase {
   }
 
   static serviceUrl(baseUrl: string, serviceAddress: string): string {
-    if (baseUrl.length === 0) throw new Error("The iFX RSocket base URL cannot be empty");
-    if (serviceAddress.length === 0) throw new Error("The iFX service address cannot be empty");
+    if (baseUrl.length === 0) throw new Error("The Substrate RSocket base URL cannot be empty");
+    if (serviceAddress.length === 0) throw new Error("The Substrate service address cannot be empty");
     return `${baseUrl.replace(/\/+$/, "")}/${encodeURIComponent(serviceAddress)}`;
   }
 
@@ -72,7 +72,7 @@ export class RSocketBinding extends IfxBindingBase {
     this.socket.close();
   }
 
-  protected exchange(call: IfxOutboundCall): AsyncIterable<IfxMessage> {
+  protected exchange(call: SubstrateOutboundCall): AsyncIterable<SubstrateMessage> {
     switch (call.interaction) {
       case "fireAndForget":
         return this.fireAndForgetExchange(call);
@@ -83,7 +83,7 @@ export class RSocketBinding extends IfxBindingBase {
     }
   }
 
-  private async *fireAndForgetExchange(call: IfxOutboundCall): AsyncIterable<IfxMessage> {
+  private async *fireAndForgetExchange(call: SubstrateOutboundCall): AsyncIterable<SubstrateMessage> {
     await new Promise<void>((resolve, reject) => {
       this.socket.fireAndForget(toPayload(call), {
         onComplete: resolve,
@@ -92,7 +92,7 @@ export class RSocketBinding extends IfxBindingBase {
     });
   }
 
-  private async *requestResponseExchange(call: IfxOutboundCall): AsyncIterable<IfxMessage> {
+  private async *requestResponseExchange(call: SubstrateOutboundCall): AsyncIterable<SubstrateMessage> {
     const payload = await new Promise<Payload>((resolve, reject) => {
       let received = false;
       this.socket.requestResponse(toPayload(call), {
@@ -110,8 +110,8 @@ export class RSocketBinding extends IfxBindingBase {
     yield fromPayload(payload);
   }
 
-  private async *requestStreamExchange(call: IfxOutboundCall): AsyncIterable<IfxMessage> {
-    const queue = new AsyncQueue<IfxMessage>();
+  private async *requestStreamExchange(call: SubstrateOutboundCall): AsyncIterable<SubstrateMessage> {
+    const queue = new AsyncQueue<SubstrateMessage>();
     let ended = false;
     const stream = this.socket.requestStream(toPayload(call), 1, {
       onNext: (payload, isComplete) => {
@@ -144,7 +144,7 @@ export class RSocketBinding extends IfxBindingBase {
 
 export class RSocketSdk {
   static async connect<Sdk>(
-    sdkConstructor: IfxServiceConstructor<Sdk>,
+    sdkConstructor: SubstrateServiceConstructor<Sdk>,
     baseUrl: string,
     options: Omit<RSocketBindingOptions, "url"> = {},
   ): Promise<Sdk> {
@@ -153,23 +153,23 @@ export class RSocketSdk {
   }
 }
 
-function toPayload(call: IfxOutboundCall): Payload {
+function toPayload(call: SubstrateOutboundCall): Payload {
   return {
     data: Buffer.from(call.message.body, "utf8"),
     metadata: encodeCompositeMetadata([
       [WellKnownMimeType.MESSAGE_RSOCKET_ROUTING, encodeRoute(call.operation)],
-      [IFX_HEADER_MIME_TYPE, Buffer.from(call.message.header, "utf8")],
+      [SUBSTRATE_HEADER_MIME_TYPE, Buffer.from(call.message.header, "utf8")],
     ]),
   };
 }
 
-function fromPayload(payload: Payload): IfxMessage {
+function fromPayload(payload: Payload): SubstrateMessage {
   let header = "";
   if (payload.metadata) {
     for (const entry of decodeCompositeMetadata(payload.metadata)) {
       // ExplicitMimeTimeEntry exposes `type` at runtime in alpha.3 even though Entry declares `mimeType`.
       const mimeType = entry.mimeType ?? (entry as typeof entry & { type?: string }).type;
-      if (mimeType === IFX_HEADER_MIME_TYPE) header = entry.content.toString("utf8");
+      if (mimeType === SUBSTRATE_HEADER_MIME_TYPE) header = entry.content.toString("utf8");
     }
   }
   return {

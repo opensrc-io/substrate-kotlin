@@ -2,11 +2,11 @@ package test.service.aggregation
 
 import access.product.contract.IProductAccess
 import access.product.contract.IProductAccessDescriptor
-import ifx.host.Host
-import ifx.host.IHost.Companion.registerService
-import ifx.proxy.factory.IProxyFactory
-import ifx.proxy.factory.create
-import ifx.subsystem.development
+import substrate.host.Host
+import substrate.host.IHost.Companion.registerService
+import substrate.proxy.factory.IProxyFactory
+import substrate.proxy.factory.create
+import substrate.subsystem.development
 
 /** Compile-time proof that descriptors are generated in the Native subsystem compilation. */
 val dependencyServiceDescriptor = IProductAccessDescriptor

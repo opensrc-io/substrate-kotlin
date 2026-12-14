@@ -3,17 +3,19 @@ package manager.sales.service
 import access.product.contract.IProductAccess
 import access.product.contract.ProductCriteria
 import engine.pricing.contract.IPricingEngine
-import ifx.proxy.factory.IProxyFactory
-import ifx.proxy.factory.create
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import manager.sales.contract.ISalesManager
 import manager.sales.contract.Product
 
+class SalesManager(
+    products: Lazy<IProductAccess>,
+    pricing: Lazy<IPricingEngine>,
+) : ISalesManager {
+    private val productAccess by products
+    private val pricingEngine by pricing
 
-class SalesManager(val proxyFactory: IProxyFactory) : ISalesManager {
-    val productAccess get() = proxyFactory.create<IProductAccess>()
-    val pricingEngine get() = proxyFactory.create<IPricingEngine>()
+    // Nested calls deliberately exercise trace propagation in the reference system.
     override fun listProducts(): Flow<Product> = flow {
         productAccess.filter(ProductCriteria()).forEach { product ->
             val price = pricingEngine.calculatePriceNok(product.id)
@@ -21,4 +23,3 @@ class SalesManager(val proxyFactory: IProxyFactory) : ISalesManager {
         }
     }
 }
-

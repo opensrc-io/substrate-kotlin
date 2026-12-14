@@ -1,0 +1,11 @@
+apply: [ ../publishing.module-template.yaml, ../common.module-template.yaml ]
+
+description: Protocol-independent client proxy creation and binding cache for Substrate services.
+
+product:
+  type: lib
+  platforms: [ jvm, macosArm64 ]
+
+dependencies:
+  - ../substrate.service: exported
+  - ../substrate.protocol.contract: exported

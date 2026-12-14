@@ -1,36 +1,36 @@
 modules:
-  - ifx.actuator
-  - ifx.build.gateway
-  - ifx.build.jib
-  - ifx.context
-  - ifx.contract.ksp
-  - ifx.gateway
-  - ifx.gateway.contract
-  - ifx.gateway.ktor
-  - ifx.gateway.typescript
-  - ifx.host
-  - ifx.host.contract
-  - ifx.host.webapp
-  - ifx.logging
-  - ifx.protocol.contract
-  - ifx.protocol.jsonrpc
-  - ifx.protocol.rsocket
-  - ifx.proxy.factory
-  - ifx.rpc.compiler
-  - ifx.rpc.schema.ksp
-  - ifx.rpc.typescript.ksp
-  - ifx.service
-  - ifx.service.explorer
-  - ifx.stdlib
-  - ifx.subsystem
-  - ifx.subsystem.ksp
-  - ifx.telemetry.otel
-  - ifx.test
+  - substrate.actuator
+  - substrate.build.gateway
+  - substrate.build.jib
+  - substrate.context
+  - substrate.contract.ksp
+  - substrate.gateway
+  - substrate.gateway.contract
+  - substrate.gateway.ktor
+  - substrate.gateway.typescript
+  - substrate.host
+  - substrate.host.contract
+  - substrate.host.webapp
+  - substrate.logging
+  - substrate.protocol.contract
+  - substrate.protocol.jsonrpc
+  - substrate.protocol.rsocket
+  - substrate.proxy.factory
+  - substrate.rpc.compiler
+  - substrate.rpc.schema.ksp
+  - substrate.rpc.typescript.ksp
+  - substrate.service
+  - substrate.service.explorer
+  - substrate.stdlib
+  - substrate.subsystem
+  - substrate.subsystem.ksp
+  - substrate.telemetry.otel
+  - substrate.test
   - test.gateway
   - test.service-aggregation
   - test.service-contracts
   - test.test-system
 
 plugins:
-  - ifx.build.gateway
-  - ifx.build.jib
+  - substrate.build.gateway
+  - substrate.build.jib

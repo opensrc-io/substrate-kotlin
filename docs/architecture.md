@@ -1,6 +1,6 @@
 # Architecture overview
 
-Carbide is infrastructure for code. It takes the concerns that every distributed system re-implements —
+Substrate is infrastructure for code. It takes the concerns that every distributed system re-implements —
 hosting, invocation, serialization, context propagation, logging, health, diagnostics, tooling — and
 puts them behind a small set of contracts so that application code contains only business behaviour.
 
@@ -21,45 +21,45 @@ wire schema, the OpenAPI document, and the TypeScript SDK are all derived from i
 
 ## The three planes
 
-Carbide splits into three planes that touch each other only through generated code and contracts.
+Substrate splits into three planes that touch each other only through generated code and contracts.
 
 ```mermaid
 flowchart TB
     subgraph build["Build plane — runs in the compiler"]
-        idx["ifx.contract.ksp<br/>contract index"]
-        schema["ifx.rpc.schema.ksp<br/>canonical service schema"]
-        desc["ifx.subsystem.ksp<br/>descriptors + proxies"]
-        ir["ifx.rpc.compiler<br/>descriptor linking"]
-        ts["ifx.rpc.typescript.ksp<br/>TypeScript contracts"]
-        art["ifx.build.gateway / ifx.build.jib<br/>Amper build plugins"]
+        idx["substrate.contract.ksp<br/>contract index"]
+        schema["substrate.rpc.schema.ksp<br/>canonical service schema"]
+        desc["substrate.subsystem.ksp<br/>descriptors + proxies"]
+        ir["substrate.rpc.compiler<br/>descriptor linking"]
+        ts["substrate.rpc.typescript.ksp<br/>TypeScript contracts"]
+        art["substrate.build.gateway / substrate.build.jib<br/>Amper build plugins"]
         idx --> schema
         schema --> desc
         schema --> ts
     end
 
     subgraph contract["Contract plane — pure interfaces"]
-        svc["ifx.service<br/>IService, IServiceLifecycle"]
-        proto["ifx.protocol.contract<br/>IBinding, Message, ServiceDescriptor"]
-        hostc["ifx.host.contract<br/>IHost, IServerProtocol"]
-        proxyc["ifx.proxy.factory<br/>IProxyFactory"]
-        gwc["ifx.gateway.contract<br/>GatewayProjection"]
+        svc["substrate.service<br/>IService, IServiceLifecycle"]
+        proto["substrate.protocol.contract<br/>IBinding, Message, ServiceDescriptor"]
+        hostc["substrate.host.contract<br/>IHost, IServerProtocol"]
+        proxyc["substrate.proxy.factory<br/>IProxyFactory"]
+        gwc["substrate.gateway.contract<br/>GatewayProjection"]
     end
 
     subgraph runtime["Runtime plane — implementations"]
-        host["ifx.host<br/>Host, listeners, lifecycle"]
-        protos["ifx.protocol.rsocket<br/>ifx.protocol.jsonrpc"]
-        proxies["ifx.proxy.factory<br/>factories in protocol modules"]
-        tools["ifx.actuator, ifx.service.explorer<br/>ifx.telemetry.otel*, ifx.host.webapp"]
-        gw["ifx.gateway, .ktor, .typescript"]
+        host["substrate.host<br/>Host, listeners, lifecycle"]
+        protos["substrate.protocol.rsocket<br/>substrate.protocol.jsonrpc"]
+        proxies["substrate.proxy.factory<br/>factories in protocol modules"]
+        tools["substrate.actuator, substrate.service.explorer<br/>substrate.telemetry.otel*, substrate.host.webapp"]
+        gw["substrate.gateway, .ktor, .typescript"]
     end
 
     build -. "generates code against" .-> contract
     runtime --> contract
 ```
 
-**Contract plane** modules contain interfaces and serializable data only. They pull in no transport,
-no server, and no generated code. A service module depends on `ifx.service`, which supplies and
-exports the common context, logging, and standard-library facilities.
+**Contract plane** modules define the shared APIs. `substrate.service` exports logging for
+`IService.log`. The protocol contract carries transport-independent bindings and context.
+`substrate.host.contract` deliberately exposes Ktor's `Application` for listener installation.
 
 **Runtime plane** modules implement those contracts. They are chosen at the application's composition
 root, not by the service author. Swapping RSocket for JSON-RPC changes one line in the host builder
@@ -75,36 +75,36 @@ Dependencies point downward only. Nothing in a lower layer knows a higher layer 
 
 ```mermaid
 flowchart TB
-    L0["<b>ifx.context</b> — ambient serializable call context<br/><b>ifx.logging</b> — structured log tags"]
-    L1["<b>ifx.service</b> — IService, IServiceLifecycle, ServiceHealth, Response"]
-    L2["<b>ifx.protocol.contract</b> — IBinding, Message, interceptors, ServiceDescriptor"]
-    L3["<b>ifx.host.contract</b> · <b>ifx.proxy.factory</b> · <b>ifx.gateway.contract</b>"]
-    L4["<b>ifx.host</b> · <b>ifx.gateway</b>"]
-    L5["<b>ifx.protocol.rsocket</b> · <b>ifx.protocol.jsonrpc</b><br/><b>ifx.gateway.ktor</b> · <b>ifx.gateway.typescript</b>"]
-    L6["<b>ifx.actuator</b> · <b>ifx.host.webapp</b> · <b>ifx.service.explorer</b> · <b>ifx.telemetry.otel*</b>"]
-    L7["<b>ifx.subsystem</b> — the single aggregate dependency"]
+    L0["<b>substrate.context</b> — ambient serializable call context<br/><b>substrate.logging</b> — structured log tags"]
+    L1["<b>substrate.service</b> — IService, IServiceLifecycle, ServiceHealth, Response"]
+    L2["<b>substrate.protocol.contract</b> — IBinding, Message, interceptors, ServiceDescriptor"]
+    L3["<b>substrate.host.contract</b> · <b>substrate.proxy.factory</b> · <b>substrate.gateway.contract</b>"]
+    L4["<b>substrate.host</b> · <b>substrate.gateway</b>"]
+    L5["<b>substrate.protocol.rsocket</b> · <b>substrate.protocol.jsonrpc</b><br/><b>substrate.gateway.ktor</b> · <b>substrate.gateway.typescript</b>"]
+    L6["<b>substrate.actuator</b> · <b>substrate.host.webapp</b> · <b>substrate.service.explorer</b> · <b>substrate.telemetry.otel*</b>"]
+    L7["<b>substrate.subsystem</b> — the single aggregate dependency"]
 
     L0 --> L1 --> L2 --> L3 --> L4 --> L5 --> L6 --> L7
 ```
 
 Two consequences follow from this ordering:
 
-- `ifx.protocol.contract` has **no transport dependency at all**. `IBinding`, `Message`, interceptors,
+- `substrate.protocol.contract` has **no transport dependency at all**. `IBinding`, `Message`, interceptors,
   and descriptors are pure Kotlin. This is what lets a gateway, a test double, and an in-process
   binding all be `IBinding` implementations.
-- Ktor first appears at `ifx.host.contract`, because `IServerProtocol.install` receives a Ktor
+- Ktor first appears at `substrate.host.contract`, because `IServerProtocol.install` receives a Ktor
   `Application`. That is a deliberate, documented coupling — see
   [Design decisions](design-decisions.md#ktor-in-the-host-contract).
 
 ## The pivot abstraction: `IBinding`
 
-Every part of Carbide that moves a call is an `IBinding`:
+Every part of Substrate that moves a call is an `IBinding`:
 
 ```kotlin
 interface IBinding {
     suspend fun fireAndForget(operation: String, message: Message): Unit
     suspend fun requestResponse(operation: String, message: Message): Message
-    suspend fun requestStream(operation: String, message: Message): Flow<Message>
+    fun requestStream(operation: String, message: Message): Flow<Message>
 }
 
 data class Message(val header: String, val body: String)
@@ -161,7 +161,8 @@ logging`. See [Call path and interceptors](call-path.md).
   network interface. Protocols never share a Ktor `Application`, so their routes, plugins, TLS, and
   authentication cannot collide.
 - A listener installs an **endpoint set**. By default it is the registered services; an
-  `EndpointSource` can replace it with an immutable projection — this is the seam the gateway uses.
+  `EndpointSource` can replace it with a projection or custom endpoints. The host catalog lists
+  registrations and listener addresses. Use a projection's description for the API on that listener.
 - **Host extensions** (`WebApp`, `ServiceExplorer`, `HealthEndpoints`) are declared inside the listener
   they extend and add routes to it without being services. An extension may declare a
   `requiredProtocolId`, which the listener checks when it is installed.
@@ -183,7 +184,7 @@ call.
 
 ## Composition root
 
-An application assembles Carbide in one place. `Host.development()` from `ifx.subsystem` is the opinionated
+An application assembles Substrate in one place. `Host.development()` from `substrate.subsystem` is the opinionated
 development assembly:
 
 ```kotlin
@@ -193,33 +194,33 @@ host.start()
 ```
 
 That single call composes: an RSocket listener, a JSON-RPC listener, the `IActuator` utility service,
-Kubernetes probes at `/ifx/health`, `/ifx/health/ready`, `/ifx/health/live`, and the browser Service
-Explorer at `/`. It is deliberately unauthenticated. Production applications construct `Host`
+Kubernetes probes at `/substrate/health`, `/substrate/health/ready`, `/substrate/health/live`, and the browser Service
+Explorer at `/`. It uses unauthenticated loopback listeners and read-only diagnostics by default. Production applications construct `Host`
 directly with the builder and expose only their intended protocols and utilities; nothing in
 `Host.development()` is privileged.
 
-## What Carbide gives a service author for free
+## What Substrate gives a service author for free
 
 | Concern | Mechanism | Module |
 | --- | --- | --- |
-| Remote invocation | Generated descriptor, proxy, and server binding | `ifx.subsystem.ksp` |
-| Wire format | JSON with headers separate from body | `ifx.protocol.contract` |
-| Transport choice | Listener per protocol; same services on all of them | `ifx.protocol.*` |
-| Ambient call context | Mandatory `ContextInterceptor`, serialized into a reserved header | `ifx.context` |
-| Cross-cutting behaviour | `IInterceptor` onion around the whole invocation | `ifx.protocol.contract` |
-| Structured logging | `Log` and `LogTag`; the host supplies the current registered service identity through `ServiceLogScope` | `ifx.logging` + `ifx.host` |
-| Diagnostics | `IActuator` catalog, per-service health, streaming log tail | `ifx.actuator` |
-| Interactive exploration | Browser Service Explorer driven by the runtime wire schema | `ifx.service.explorer` |
-| Distributed tracing | W3C traceparent propagation, OTLP/HTTP export | `ifx.telemetry.otel` |
-| Public API surface | Gateway projection → RSocket, HTTP, OpenAPI, TS SDK | `ifx.gateway.*` |
-| Container image | Jib build plugin, distroless base | `ifx.build.jib` |
+| Remote invocation | Generated descriptor, proxy, and server binding | `substrate.subsystem.ksp` |
+| Wire format | JSON with headers separate from body | `substrate.protocol.contract` |
+| Transport choice | One protocol and one chosen endpoint set per listener | `substrate.protocol.*` |
+| Ambient call context | Mandatory `ContextInterceptor`, serialized into a reserved header | `substrate.context` |
+| Cross-cutting behaviour | `IInterceptor` onion around the whole invocation | `substrate.protocol.contract` |
+| Structured logging | `Log` and `LogTag`; the host supplies the current registered service identity through `ServiceLogScope` | `substrate.logging` + `substrate.host` |
+| Diagnostics | `IActuator` catalog, per-service health, streaming log tail | `substrate.actuator` |
+| Interactive exploration | Browser Service Explorer driven by the runtime wire schema | `substrate.service.explorer` |
+| Distributed tracing | W3C traceparent propagation, OTLP/HTTP export | `substrate.telemetry.otel` |
+| Public API surface | Gateway projection → RSocket, HTTP, OpenAPI, TS SDK | `substrate.gateway.*` |
+| Container image | Jib build plugin, distroless base | `substrate.build.jib` |
 
 ## Reference architecture roles
 
 The reference system classifies modules as **Client, Manager, Engine, ResourceAccess, Utility, Resource**.
-The mapping to Carbide is direct:
+The mapping to Substrate is direct:
 
-| Methodology role | Carbide expression |
+| Methodology role | Substrate expression |
 | --- | --- |
 | Manager, Engine, ResourceAccess | An `IService` contract plus its implementation, registered on a host |
 | Utility | An `IUtility` contract (`IActuator` is the built-in example); shown separately in the catalog |

@@ -1,19 +1,19 @@
 import access.product.contract.IProductAccess
 import access.product.contract.ProductCriteria
 import access.product.service.ProductAccessEmulator
-import ifx.actuator.IActuator
-import ifx.actuator.LogTail
-import ifx.actuator.logTail
-import ifx.host.HostHealth
-import ifx.host.HostState
-import ifx.host.ServiceHealthSnapshot
-import ifx.protocol.contract.ServiceKind
-import ifx.protocol.jsonrpc.JSON_RPC_PROTOCOL_ID
-import ifx.protocol.rsocket.RSOCKET_PROTOCOL_ID
-import ifx.proxy.factory.create
-import ifx.protocol.rsocket.RSocketProxyFactory
-import ifx.telemetry.otel.OpenTelemetryRpcInterceptor
-import ifx.telemetry.otel.trace.SpanExporter
+import substrate.actuator.IActuator
+import substrate.actuator.LogTail
+import substrate.actuator.logTail
+import substrate.host.HostHealth
+import substrate.host.HostState
+import substrate.host.ServiceHealthSnapshot
+import substrate.protocol.contract.ServiceKind
+import substrate.protocol.jsonrpc.JSON_RPC_PROTOCOL_ID
+import substrate.protocol.rsocket.RSOCKET_PROTOCOL_ID
+import substrate.proxy.factory.create
+import substrate.protocol.rsocket.RSocketProxyFactory
+import substrate.telemetry.otel.OpenTelemetryRpcInterceptor
+import substrate.telemetry.otel.trace.SpanExporter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -27,7 +27,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class ActuatorServiceTest {
     @Test
-    fun `actuator exposes the live host catalog through IFX`() = runBlocking {
+    fun `actuator exposes the live host catalog through Substrate`() = runBlocking {
         val system = startTestSystem(emptyList())
         val proxyFactory = RSocketProxyFactory.forHost(system)
         try {
@@ -44,7 +44,13 @@ class ActuatorServiceTest {
                 ServiceKind.SERVICE,
                 catalog.services.single { it.name == "IProductAccess" }.kind,
             )
-            assertEquals(ServiceKind.UTILITY, catalog.services.single { it.name == "IActuator" }.kind)
+            val actuator = catalog.services.single { it.name == "IActuator" }
+            assertEquals(ServiceKind.UTILITY, actuator.kind)
+            assertEquals("substrate.actuator.IActuator", actuator.address)
+            assertEquals(
+                "setActiveImplementation(substrate.actuator.ImplementationSelection)",
+                actuator.operations.single { it.name == "setActiveImplementation" }.route,
+            )
             assertEquals(
                 listOf(RSOCKET_PROTOCOL_ID, JSON_RPC_PROTOCOL_ID),
                 catalog.listeners.map { it.protocolId },
@@ -79,7 +85,7 @@ class ActuatorServiceTest {
     }
 
     @Test
-    fun `actuator exposes aggregate host health through IFX`() = runBlocking {
+    fun `actuator exposes aggregate host health through Substrate`() = runBlocking {
         val system = startTestSystem(emptyList())
         val proxyFactory = RSocketProxyFactory.forHost(system)
         try {
@@ -89,7 +95,7 @@ class ActuatorServiceTest {
                     ready = true,
                     live = true,
                     services = listOf(
-                        ServiceHealthSnapshot("ifx.actuator.IActuator", ready = true, live = true),
+                        ServiceHealthSnapshot("substrate.actuator.IActuator", ready = true, live = true),
                         ServiceHealthSnapshot("access.product.contract.IProductAccess", ready = true, live = true),
                         ServiceHealthSnapshot("engine.pricing.contract.IPricingEngine", ready = true, live = true),
                         ServiceHealthSnapshot("manager.sales.contract.ISalesManager", ready = true, live = true),
@@ -104,7 +110,7 @@ class ActuatorServiceTest {
     }
 
     @Test
-    fun `actuator streams retained service log entries through IFX`() = runBlocking {
+    fun `actuator streams retained service log entries through Substrate`() = runBlocking {
         val system = startTestSystem(listOf(rpcLoggingInterceptor()))
         val proxyFactory = RSocketProxyFactory.forHost(system)
         try {
@@ -132,7 +138,7 @@ class ActuatorServiceTest {
     fun `actuator log tail does not retain its own RPC traffic`() = runBlocking {
         val system = startTestSystem(listOf(rpcLoggingInterceptor()))
         val proxyFactory = RSocketProxyFactory.forHost(system)
-        val actuatorInterface = "ifx.actuator.IActuator"
+        val actuatorInterface = "substrate.actuator.IActuator"
         try {
             val previousSequence = LogTail.logs(actuatorInterface).lastOrNull()?.sequence ?: 0L
 

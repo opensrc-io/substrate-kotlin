@@ -1,20 +1,20 @@
 package test.gateway
 
-import ifx.context.Context
-import ifx.host.EndpointSource
-import ifx.host.Host
-import ifx.protocol.contract.Endpoint
-import ifx.protocol.contract.IBinding
-import ifx.protocol.contract.InteractionType
-import ifx.protocol.contract.Message
-import ifx.protocol.contract.OperationDescription
-import ifx.protocol.contract.ServiceDescription
-import ifx.protocol.contract.ServiceKind
-import ifx.protocol.contract.TypeReference
-import ifx.protocol.contract.context
-import ifx.protocol.rsocket.RSocketClientProtocol
-import ifx.protocol.rsocket.RSocketServerProtocol
-import ifx.protocol.rsocket.RSocketSetupAuthenticator
+import substrate.context.Context
+import substrate.host.EndpointSource
+import substrate.host.Host
+import substrate.protocol.contract.Endpoint
+import substrate.protocol.contract.IBinding
+import substrate.protocol.contract.InteractionType
+import substrate.protocol.contract.Message
+import substrate.protocol.contract.OperationDescription
+import substrate.protocol.contract.ServiceDescription
+import substrate.protocol.contract.ServiceKind
+import substrate.protocol.contract.TypeReference
+import substrate.protocol.contract.context
+import substrate.protocol.rsocket.RSocketClientProtocol
+import substrate.protocol.rsocket.RSocketServerProtocol
+import substrate.protocol.rsocket.RSocketSetupAuthenticator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
@@ -50,7 +50,7 @@ class GatewayRSocketTest {
         try {
             protocol.createClientBinding("product-web").requestResponse(
                 "productAccess/filter",
-                Message("{\"ifx.context\":{\"spoofed\":true}}", "{}"),
+                Message("{\"substrate.context\":{\"spoofed\":true}}", "{}"),
             )
 
             assertEquals("{\"bearer\":\"token\"}", setupData)

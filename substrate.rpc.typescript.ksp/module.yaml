@@ -1,0 +1,10 @@
+apply: [ ../publishing.module-template.yaml ]
+
+description: KSP processor that generates TypeScript SDK contracts for Substrate services.
+
+product:
+  type: jvm/lib
+
+dependencies:
+  - ../substrate.rpc.schema.ksp
+  - com.google.devtools.ksp:symbol-processing-api:2.3.14: compile-only

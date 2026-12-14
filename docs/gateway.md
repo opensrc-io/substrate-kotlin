@@ -1,6 +1,6 @@
 # Gateway design
 
-A Carbide gateway is a **static, transport-neutral projection of existing service operations**. It is not
+A Substrate gateway is a **static, transport-neutral projection of existing service operations**. It is not
 a service, not a set of routes, and not a second copy of the domain model. In the common case a
 gateway contains no DTOs, no mapping code, no annotations, and no duplicate interfaces — only a
 selection.
@@ -10,7 +10,7 @@ val ProductWebApi = gateway("product-web") {
     expose(IProductAccessDescriptor) {
         only(filter)
     }
-    expose(ISalesManagerDescriptor)
+    expose(ISalesManagerDescriptor) { only(listProducts) }
 }
 ```
 
@@ -24,9 +24,9 @@ them. That duplication is where public APIs drift from the services behind them.
 *names existing operations*, so a signature change is a compile error in the projection rather than a
 silent divergence at runtime.
 
-`expose(descriptor)` includes every ordinary operation on the service, excluding inherited lifecycle
-operations. `only(...)` narrows the set, and `named("...")` renames one operation without losing its
-identity. The selection is typed:
+Use `only(...)` to keep a fixed public surface when an internal service gains methods.
+`exposeAll(descriptor)` deliberately tracks all operations, including future additions. The original
+`expose(descriptor)` spelling remains available. Use `named("...")` to override an operation name.
 
 ```kotlin
 data class OperationDescriptor<Service : IService, Request, Response>(
@@ -63,6 +63,10 @@ flowchart TB
     l1["public RSocket listener"]
     l2["gateway-http listener"]
 
+    proj --> description["Public routes and reachable DTOs"]
+    description --> sdk["TypeScript SDK"]
+    description --> openapi["Served and built OpenAPI"]
+    description --> ep
     proj --> bind --> ep --> src --> l1
     src --> l2
 ```
@@ -124,7 +128,7 @@ One service address — `product-web` — with routes such as `productAccess/fil
 interaction types work. Setup authentication establishes trusted context for the connection and
 overwrites any client-supplied context.
 
-### Conventional HTTP (`ifx.gateway.ktor`)
+### Conventional HTTP (`substrate.gateway.ktor`)
 
 Deliberately **separate from JSON-RPC**, because URLs, envelopes, error shapes, fire-and-forget
 responses, and streaming semantics all differ.
@@ -141,8 +145,10 @@ to reject it.
 
 ### OpenAPI 3.1
 
-Rendered from the merged runtime wire schema, so it cannot describe an operation that does not exist.
-Deployment metadata that only the deployment knows is supplied separately:
+The runtime and build task share the projection description. A v2 surface defaults to `2.0.0` and an
+unversioned surface to `1.0.0`. Generic references get concrete schemas, sealed variants carry their
+serialized discriminator values, and types used only by hidden operations are omitted.
+Pass deployment metadata to override the defaults.
 
 ```kotlin
 val openApiJson = ProductWebApi.renderOpenApi(
@@ -157,18 +163,20 @@ val openApiJson = ProductWebApi.renderOpenApi(
 ### TypeScript SDK
 
 `renderTypeScriptSdk()` produces a protocol-neutral SDK with manager namespaces, only the projected
-operations, and the generated DTO shapes preserved. Bind it with `@carbide-ifx/rpc-sdk-rsocket` for streaming,
-or `@carbide-ifx/rpc-sdk-http` for the conventional HTTP surface — the latter takes ordinary Fetch request
-headers for browser authentication and decodes NDJSON incrementally.
+operations, and the generated DTO shapes preserved. Bind it with `@opensrc/substrate-rpc-sdk-rsocket` for streaming,
+or `@opensrc/substrate-rpc-sdk-http` for the conventional HTTP surface — the latter takes ordinary Fetch request
+headers for browser authentication and decodes NDJSON incrementally. The SDK accepts aliases such
+as `sdk["product-search"]["find-item"](...)`. Names colliding with generated instance members or
+creating duplicate TypeScript interfaces fail generation with a diagnostic.
 
 ## Build-time artifacts
 
 Rendering does not require a running host. Enable the artifact plugin on the module that declares the
-projections (it must already run `ifx.subsystem.ksp`):
+projections (it must already run `substrate.subsystem.ksp`):
 
 ```yaml
 plugins:
-  ifx.build.gateway:
+  substrate.build.gateway:
     enabled: true
 ```
 

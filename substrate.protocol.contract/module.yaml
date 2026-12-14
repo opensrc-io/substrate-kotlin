@@ -1,0 +1,10 @@
+apply: [ ../publishing.module-template.yaml, ../common.module-template.yaml ]
+description: Transport-neutral RPC bindings, descriptors, messages, and interceptors for Substrate.
+
+product:
+  type: lib
+  platforms: [ jvm, macosArm64 ]
+
+dependencies:
+  - ../substrate.service: exported
+  - ../substrate.context: exported

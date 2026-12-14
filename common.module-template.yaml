@@ -3,6 +3,6 @@ settings:
     serialization: enabled
 dependencies:
   - $kotlin.serialization.json: exported
-  - org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2: exported
+  - org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0: exported
 test-dependencies:
-  - ./ifx.test: exported
+  - ./substrate.test: exported

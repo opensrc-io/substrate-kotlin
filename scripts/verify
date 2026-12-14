@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Run from any directory. Only the compiler plugin is installed, in Maven local.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --native ) ]]; then
+    echo "Usage: scripts/verify [--native]" >&2
+    exit 2
+fi
+
+./scripts/bootstrap-compiler
+./scripts/check-compiler-diagnostic
+./kotlin test -p jvm
+./kotlin do gatewayArtifacts -m test.gateway
+if [[ "${1:-}" == --native ]]; then
+    ./kotlin test -p macosArm64
+fi
+
+generated=build/generated/test.test-system/main/resources/ksp/substrate/actuator/IActuator.ts
+client=typescript/service-explorer/src/generated/IActuator.ts
+cmp "$generated" "$client" || {
+    echo "Regenerate the Explorer client with cp $generated $client" >&2
+    exit 1
+}
+cd typescript
+npm ci
+npm run build --workspace @opensrc/substrate-rpc-sdk \
+    --workspace @opensrc/substrate-rpc-sdk-http \
+    --workspace @opensrc/substrate-rpc-sdk-rsocket \
+    --workspace @opensrc/substrate-rpc-sdk-jsonrpc
+npm test
+npm run test:generated
+npm run check --workspace @opensrc/substrate-service-explorer

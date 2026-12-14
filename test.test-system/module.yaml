@@ -12,24 +12,24 @@ settings:
   jvm:
     mainClass: TestSystemKt
   kotlin:
-    version: 2.4.20
+    version: 2.5.0
     ksp:
       processors:
-        - ../ifx.subsystem.ksp
-        - ../ifx.rpc.typescript.ksp
+        - ../substrate.subsystem.ksp
+        - ../substrate.rpc.typescript.ksp
     compilerPlugins:
-      - id: ifx.rpc.compiler
-        dependency: io.carbide-ifx:ifx.rpc.compiler:0.1.1
+      - id: substrate.rpc.compiler
+        dependency: io.opensrc.substrate:substrate.rpc.compiler:0.1.1
 
 dependencies:
   - ../test.service-contracts
-  - ../ifx.subsystem
-  - ../ifx.stdlib
+  - ../substrate.subsystem
+  - ../substrate.stdlib
 
 test-dependencies:
-  - co.touchlab:kermit:2.1.0
+  - co.touchlab:kermit:2.2.1
 
 plugins:
-  ifx.build.jib:
+  substrate.build.jib:
     enabled: true
-    image: ifx/test-system:dev
+    image: substrate/test-system:dev

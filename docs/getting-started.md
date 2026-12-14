@@ -1,7 +1,7 @@
-# Getting started with Carbide
+# Getting started with Substrate
 
 This walkthrough creates one contract, hosts an implementation, and calls it through a typed proxy.
-It uses the standard subsystem composition. The examples assume Carbide version `0.1.1`, matching the
+It uses the standard subsystem composition. The examples assume Substrate version `0.1.1`, matching the
 current repository configuration.
 
 ## 1. Create a contract module
@@ -15,12 +15,13 @@ product:
 
 settings:
   kotlin:
+    serialization: enabled
     ksp:
       processors:
-        - io.carbide-ifx:ifx.contract.ksp:0.1.1
+        - io.opensrc.substrate:substrate.contract.ksp:0.1.1
 
 dependencies:
-  - io.carbide-ifx:ifx.service:0.1.1
+  - io.opensrc.substrate:substrate.service:0.1.1
 ```
 
 Define an interface extending `IService`. Request and response models that cross the wire must be
@@ -29,7 +30,7 @@ serializable:
 ```kotlin
 package example.greeter.contract
 
-import ifx.service.IService
+import substrate.service.IService
 import kotlinx.serialization.Serializable
 
 interface IGreeter : IService {
@@ -48,8 +49,7 @@ or generate a transport-specific implementation.
 
 ## 2. Create a subsystem application
 
-The subsystem depends on the contract and the runtime bundle. It applies the subsystem processor and
-RPC compiler plugin:
+Apply the subsystem KSP processor to generate a descriptor for each service in the dependency graph.
 
 ```yaml
 product:
@@ -61,17 +61,14 @@ settings:
   kotlin:
     ksp:
       processors:
-        - io.carbide-ifx:ifx.subsystem.ksp:0.1.1
-    compilerPlugins:
-      - id: ifx.rpc.compiler
-        dependency: io.carbide-ifx:ifx.rpc.compiler:0.1.1
+        - io.opensrc.substrate:substrate.subsystem.ksp:0.1.1
 
 dependencies:
   - ../greeter.contract
-  - io.carbide-ifx:ifx.subsystem:0.1.1
+  - io.opensrc.substrate:substrate.subsystem:0.1.1
 ```
 
-`ifx.subsystem` is the single normal runtime dependency. It exports the host, protocols, proxy
+`substrate.subsystem` is the single normal runtime dependency. It exports the host, protocols, proxy
 factories, context, logging, telemetry, actuator, and Service Explorer APIs.
 
 ## 3. Implement and register the service
@@ -82,11 +79,11 @@ package example.greeter
 import example.greeter.contract.GreetRequest
 import example.greeter.contract.GreetResponse
 import example.greeter.contract.IGreeter
-import ifx.host.Host
-import ifx.host.IHost.Companion.registerService
-import ifx.proxy.factory.create
-import ifx.protocol.rsocket.RSocketProxyFactory
-import ifx.subsystem.development
+import substrate.host.Host
+import example.greeter.contract.IGreeterDescriptor
+import substrate.actuator.IActuatorDescriptor
+import substrate.protocol.rsocket.RSocketProxyFactory
+import substrate.subsystem.development
 import kotlinx.coroutines.runBlocking
 
 class Greeter : IGreeter {
@@ -97,14 +94,15 @@ class Greeter : IGreeter {
 fun main(): Unit = runBlocking {
     val host = Host.development(
         name = "Greeter System",
+        actuatorDescriptor = IActuatorDescriptor,
         rsocketPort = 7000,
         jsonRpcPort = 7001,
     )
-    host.registerService<IGreeter> { Greeter() }.start()
+    host.registerService(IGreeterDescriptor, Greeter()).start()
 
     val clients = RSocketProxyFactory.forHost(host)
     try {
-        val greeter = clients.create<IGreeter>()
+        val greeter = clients.create(IGreeterDescriptor)
         println(greeter.greet(GreetRequest("Ada")).message)
         readln()
     } finally {
@@ -116,16 +114,23 @@ fun main(): Unit = runBlocking {
 
 `Host.development()` returns an unstarted host. Register all interceptors and services before `start()`.
 The example fixes the ports for clarity; passing `0` asks the operating system for a free port.
-The development host exposes unauthenticated protocols, actuator logs, and Service Explorer.
-For production, construct `Host` directly and install only the listeners and utilities you intend to expose.
+The development host exposes unauthenticated protocols, actuator logs, and Service Explorer on
+`127.0.0.1`. Set `bindHost` explicitly for a different interface. For a minimal production composition,
+depend on the contract, `substrate.host` and your transport, then configure the required listeners and
+authentication. For example, a single local listener can be assembled as follows.
 
-The compiler plugin supplies the generated descriptor to `registerService<IGreeter>()` and
-`create<IGreeter>()`. Code built without the plugin can call the low-level overloads with the
-generated descriptor explicitly.
+```kotlin
+val host = Host { listen(RSocketServerProtocol(), host = "127.0.0.1") }
+host.registerService(IGreeterDescriptor, Greeter())
+```
+
+KSP supplies `IGreeterDescriptor` and `IActuatorDescriptor`. The optional
+[compiler plugin](code-generation.md#stage-3--substraterpccompiler-descriptor-linking) enables
+`Host.development()`, `host.registerService<IGreeter>(Greeter())` and `clients.create<IGreeter>()`.
 
 ## 4. Choose the interaction shape
 
-Carbide derives the interaction from the Kotlin signature:
+Substrate derives the interaction from the Kotlin signature:
 
 ```kotlin
 interface IExample : IService {
@@ -149,20 +154,20 @@ explicitly.
 
 ## 5. Call another service from an implementation
 
-Create one proxy factory at the subsystem composition root and share it with services that have
-dependencies:
+Create one proxy factory at the composition root and pass typed dependencies into services. If the
+host chooses a port at startup, delay creating local proxies until the first call after startup.
 
 ```kotlin
 val clients = RSocketProxyFactory.forHost(host)
 host.onStop { clients.close() }
+val products = lazy { clients.create(IProductAccessDescriptor) }
 
-host.registerService<IProductAccess> { ProductAccess(database) }
-    .registerService<ISalesManager> { SalesManager(clients) }
+host.registerService(IProductAccessDescriptor) { ProductAccess(database) }
+    .registerService(ISalesManagerDescriptor) { SalesManager(products) }
     .start()
 
-class SalesManager(private val clients: IProxyFactory) : ISalesManager {
-    private val products get() = clients.create<IProductAccess>()
-
+class SalesManager(products: Lazy<IProductAccess>) : ISalesManager {
+    private val productAccess by products
     override fun listProducts(): Flow<Product> = TODO()
 }
 ```
@@ -173,10 +178,12 @@ different subsystem, bind a view to its endpoint:
 ```kotlin
 val products = clients
     .at(ServiceEndpoint("product-service.internal", 8080))
-    .create<IProductAccess>()
+    .create(IProductAccessDescriptor)
 ```
 
 Keep endpoint selection in the composition root when deployment topology is static.
+The tracing demo deliberately makes two nested calls per product and delays pricing to make spans
+visible. In a production list query, reuse loaded products and request prices in a batch.
 
 ## 6. Add policies and observability
 
@@ -204,7 +211,7 @@ val telemetry = TelemetryRuntime(
 )
 val interceptors = listOf(telemetry.rpcInterceptor(logRpcCalls = true))
 
-val host = Host.development(interceptors = interceptors)
+val host = Host.development(interceptors = interceptors, actuatorDescriptor = IActuatorDescriptor)
 val clients = RSocketProxyFactory.forHost(host)
 ```
 
@@ -247,7 +254,7 @@ call suspending `telemetry.shutdown()` after stopping the host; this drains queu
 final cumulative RPC histograms, and closes both exporters. Use `telemetry.flush()` when current
 telemetry must be exported without stopping.
 
-For ordinary HTTP clients, install `OpenTelemetryClientPlugin` from `ifx.telemetry.otel` with
+For ordinary HTTP clients, install `OpenTelemetryClientPlugin` from `substrate.telemetry.otel` with
 `tracer = telemetry.tracer`. The plugin creates client spans and
 injects `traceparent` / `tracestate`; keep it off the OTLP exporter's own client. Its spans end after
 response headers are received and do not include later response-body consumption.
@@ -259,20 +266,20 @@ The development host also registers `IActuator`, browser Service Explorer, and h
 RSocket listener:
 
 ```text
-/ifx/health/ready
-/ifx/health/live
-/ifx/health
+/substrate/health/ready
+/substrate/health/live
+/substrate/health
 ```
 
 The actuator exposes the service catalog, service health, and retained log tails through normal
-Carbide RPC calls.
+Substrate RPC calls.
 
 ## 7. Build and run this repository's example
 
 The checked-in executable example is `test.test-system`:
 
 ```shell
-./kotlin build
+./scripts/bootstrap-compiler
 ./kotlin run -m test.test-system
 ```
 
@@ -293,23 +300,24 @@ Services may register multiple instances of the same contract using distinct, ca
 The optional `tag` defaults to `"service"`, so existing registrations need no changes:
 
 ```kotlin
-host.registerService<IGreeter>(Greeter())
-host.registerService<IGreeter>(GreeterSimulator(), tag = "simulator")
+host.registerService(IGreeterDescriptor, Greeter())
+host.registerService(IGreeterDescriptor, GreeterSimulator(), tag = "simulator")
 host.start()
 ```
 
 Factory registration also
-supports tags: `host.registerService<IGreeter>(tag = "simulator") { GreeterSimulator() }`.
+supports tags: `host.registerService(IGreeterDescriptor, tag = "simulator") { GreeterSimulator() }`.
 Factories run during registration, exactly as before; services are not created per request.
 
 The `"service"` implementation is automatically active when registered, regardless of registration order.
 An explicit `setActiveImplementation(address, tag)` selection takes precedence. Without `"service"`, a
 single implementation is automatically active; multiple alternatives require an explicit startup selection.
-Use `ifx.protocol.contract.serviceAddressOf<T>()` to obtain the contract address.
+Use `substrate.protocol.contract.serviceAddressOf<T>()` to obtain the contract address.
 Blank tags, duplicate tags within a contract, and selection of unknown services or tags are rejected.
 
-After startup, change the active implementation through the same host method or the Service
-Explorer's **Implementation** control on the service page. The actuator exposes
+After startup the host method remains available locally. The actuator rejects changes by default.
+Enable `allowImplementationSwitching = true` on `Host.development` or `registerActuator` to allow
+the Explorer's **Implementation** control to make changes. The actuator exposes
 `setActiveImplementation(ImplementationSelection(serviceInterface, tag))` and returns the updated
 catalog. This is a host-wide control affecting all callers of that contract on that host; expose the
 actuator only to callers that should have that control. Changes are in memory and startup configuration

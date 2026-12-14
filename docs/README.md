@@ -1,15 +1,15 @@
-# Carbide architecture documentation
+# Substrate architecture documentation
 
-This directory describes what Carbide is made of and how the pieces fit together. It is design
+This directory describes what Substrate is made of and how the pieces fit together. It is design
 documentation, not a user guide — the [root README](../README.md) remains the task-oriented guide
 ("how do I register a service", "how do I enable Jib").
 
-Read [Getting started](getting-started.md) first if you have not used Carbide before. Then, in order:
+Read [Getting started](getting-started.md) first if you have not used Substrate before. Then, in order:
 
 | Document | Answers |
 | --- | --- |
 | [Getting started](getting-started.md) | How do I define a contract, host it, and call it — the tutorial path |
-| [Architecture overview](architecture.md) | What is Carbide, what are its planes and layers, how does a call get from a caller to a service |
+| [Architecture overview](architecture.md) | What is Substrate, what are its planes and layers, how does a call get from a caller to a service |
 | [Diagrams](diagrams.md) | Ten views of how the pieces fit: context, module graph, process anatomy, object model, build pipeline, startup, streaming call, shutdown, topologies |
 | [Module catalog](module-catalog.md) | One entry per module: responsibility, boundaries, dependencies |
 | [Code generation pipeline](code-generation.md) | How a Kotlin interface becomes a descriptor, a proxy, a server binding, and a TypeScript SDK |

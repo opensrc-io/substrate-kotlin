@@ -3,7 +3,7 @@ package access.product.service
 import access.product.contract.IProductAccess
 import access.product.contract.Product
 import access.product.contract.ProductCriteria
-import ifx.stdlib.filterKeysIfPresent
+import substrate.stdlib.filterKeysIfPresent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow

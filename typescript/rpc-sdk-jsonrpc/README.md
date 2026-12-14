@@ -1,9 +1,9 @@
-# @carbide-ifx/rpc-sdk-jsonrpc
+# @opensrc/substrate-rpc-sdk-jsonrpc
 
-JSON-RPC 2.0 over HTTP transport for generated iFX TypeScript SDKs.
+JSON-RPC 2.0 over HTTP transport for generated Substrate TypeScript SDKs.
 
 ```ts
-import { JsonRpcSdk } from "@carbide-ifx/rpc-sdk-jsonrpc";
+import { JsonRpcSdk } from "@opensrc/substrate-rpc-sdk-jsonrpc";
 import { IProductAccessSdk } from "./generated/IProductAccess";
 
 const sdk = await JsonRpcSdk.connect(

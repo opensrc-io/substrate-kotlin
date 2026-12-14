@@ -1,12 +1,12 @@
 {
-  "name": "@carbide-ifx/rpc-sdk-jsonrpc",
+  "name": "@opensrc/substrate-rpc-sdk-jsonrpc",
   "version": "0.1.1",
-  "description": "JSON-RPC transport for the Carbide TypeScript SDK",
+  "description": "JSON-RPC transport for the Substrate TypeScript SDK",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/carbide-ifx/carbide",
+  "homepage": "https://opensrc.io",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/carbide-ifx/carbide.git",
+    "url": "git+https://github.com/opensrc-io/substrate-kotlin.git",
     "directory": "typescript/rpc-sdk-jsonrpc"
   },
   "publishConfig": {
@@ -22,10 +22,10 @@
     "test": "npm run build && node --test test/*.test.cjs"
   },
   "dependencies": {
-    "@carbide-ifx/rpc-sdk": "0.1.1"
+    "@opensrc/substrate-rpc-sdk": "0.1.1"
   },
   "devDependencies": {
-    "@types/node": "26.1.2",
+    "@types/node": "26.6.12",
     "typescript": "7.0.2"
   }
 }

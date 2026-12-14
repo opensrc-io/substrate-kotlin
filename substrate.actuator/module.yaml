@@ -1,0 +1,20 @@
+apply: [ ../publishing.module-template.yaml, ../common.module-template.yaml ]
+
+description: Diagnostics, health checks, service catalog, and structured log streaming for Substrate hosts.
+
+product:
+  type: lib
+  platforms: [ jvm, macosArm64 ]
+
+settings:
+  kotlin:
+    ksp:
+      processors:
+        - ../substrate.contract.ksp
+
+dependencies:
+  - co.touchlab:kermit:2.2.1: exported
+  - ../substrate.host.contract: exported
+  - ../substrate.logging: exported
+  - ../substrate.protocol.contract: exported
+  - ../substrate.service: exported

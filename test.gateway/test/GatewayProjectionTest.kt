@@ -1,16 +1,18 @@
 package test.gateway
 
-import ifx.gateway.bind
-import ifx.gateway.endpointSource
-import ifx.gateway.contract.GatewayFailureException
-import ifx.gateway.typescript.renderTypeScriptSdk
-import ifx.gateway.ktor.renderOpenApi
-import ifx.protocol.contract.Endpoint
-import ifx.protocol.contract.IBinding
-import ifx.protocol.contract.IClientProtocol
-import ifx.protocol.contract.Message
-import ifx.protocol.contract.ServiceEndpoint
-import ifx.protocol.contract.TypeDescription
+import access.product.contract.IProductAccessDescriptor
+import substrate.gateway.contract.gateway
+import substrate.gateway.bind
+import substrate.gateway.endpointSource
+import substrate.gateway.contract.GatewayFailureException
+import substrate.gateway.typescript.renderTypeScriptSdk
+import substrate.gateway.ktor.renderOpenApi
+import substrate.protocol.contract.Endpoint
+import substrate.protocol.contract.IBinding
+import substrate.protocol.contract.IClientProtocol
+import substrate.protocol.contract.Message
+import substrate.protocol.contract.ServiceEndpoint
+import substrate.protocol.contract.TypeDescription
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
@@ -21,6 +23,31 @@ import kotlin.test.assertTrue
 import kotlin.test.assertFailsWith
 
 class GatewayProjectionTest {
+    @Test
+    fun `v2 binds and publishes only the reachable types`() {
+        val projection = AliasedProductWebApi
+        assertEquals(projection.description, projection.bind { RecordingBinding() }.description)
+        for (document in listOf(projection.renderTypeScriptSdk(), projection.renderOpenApi())) {
+            assertFalse("FindByIdRequest" in document)
+            assertTrue("ProductCriteria" in document)
+            assertTrue("ProductId" in document)
+            assertTrue("Bike" in document)
+        }
+    }
+
+    @Test
+    fun `SDK uses computed keys for aliases and rejects ambiguous member names`() {
+        fun project(vararg aliases: String) = gateway("store") {
+            aliases.forEach { exposeAll(IProductAccessDescriptor, asName = it) }
+        }.renderTypeScriptSdk()
+
+        assertTrue("""this["product-search"] = """ in project("product-search"))
+        for (alias in listOf("close", "binding", "constructor", "__proto__")) {
+            assertFailsWith<IllegalArgumentException> { project(alias) }
+        }
+        assertFailsWith<IllegalArgumentException> { project("product-search", "product_search") }
+    }
+
     @Test
     fun `surface exposes selected manager operations without repeating their contracts`() {
         assertEquals("product-web", ProductWebApi.name)
@@ -79,6 +106,7 @@ class GatewayProjectionTest {
     fun `projected TypeScript SDK preserves DTOs and groups only exposed operations`() {
         val source = ProductWebApi.renderTypeScriptSdk()
 
+        assertTrue(source.contains("from \"@opensrc/substrate-rpc-sdk\""))
         assertTrue(source.contains("readonly productAccess"))
         assertTrue(source.contains("filter(criteria: ProductCriteria)"))
         assertTrue(source.contains("generateRandowProduct(): AsyncIterable<access_product_contract_Product>"))

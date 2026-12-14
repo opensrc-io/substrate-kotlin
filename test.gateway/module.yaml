@@ -4,36 +4,28 @@ product:
   type: lib
   platforms: [ jvm, macosArm64 ]
 
-repositories:
-  - id: local
-    resolve: true
-    url: mavenLocal
-
 settings:
   kotlin:
-    version: 2.4.20
+    version: 2.5.0
     ksp:
       processors:
-        - ../ifx.subsystem.ksp
-    compilerPlugins:
-      - id: ifx.rpc.compiler
-        dependency: io.carbide-ifx:ifx.rpc.compiler:0.1.1
+        - ../substrate.subsystem.ksp
 
 plugins:
-  ifx.build.gateway:
+  substrate.build.gateway:
     enabled: true
 
 dependencies:
   - ../test.service-contracts
-  - ../ifx.gateway
-  - ../ifx.gateway.contract
-  - ../ifx.gateway.ktor
-  - ../ifx.gateway.typescript
-  - ../ifx.logging
-  - ../ifx.protocol.contract
-  - ../ifx.protocol.rsocket
-  - ../ifx.service
-  - ../ifx.subsystem
+  - ../substrate.gateway
+  - ../substrate.gateway.contract
+  - ../substrate.gateway.ktor
+  - ../substrate.gateway.typescript
+  - ../substrate.logging
+  - ../substrate.protocol.contract
+  - ../substrate.protocol.rsocket
+  - ../substrate.service
+  - ../substrate.subsystem
 
 test-dependencies@jvm:
-  - io.ktor:ktor-server-test-host:3.1.1
+  - io.ktor:ktor-server-test-host:3.6.2

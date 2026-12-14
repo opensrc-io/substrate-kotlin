@@ -1,0 +1,6 @@
+product: jvm/amper-plugin
+
+dependencies:
+  - ../substrate.gateway.contract
+  - ../substrate.gateway.ktor
+  - ../substrate.gateway.typescript

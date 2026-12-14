@@ -1,14 +1,14 @@
 import {
-  IfxBindingBase,
-  type IfxBindingOptions,
-  type IfxOutboundCall,
-  type IfxServiceConstructor,
-  type IfxMessage,
-} from "@carbide-ifx/rpc-sdk";
+  SubstrateBindingBase,
+  type SubstrateBindingOptions,
+  type SubstrateOutboundCall,
+  type SubstrateServiceConstructor,
+  type SubstrateMessage,
+} from "@opensrc/substrate-rpc-sdk";
 
-const IFX_HEADERS = "Ifx-Message-Headers";
+const SUBSTRATE_HEADERS = "Substrate-Message-Headers";
 
-export interface JsonRpcBindingOptions extends IfxBindingOptions {
+export interface JsonRpcBindingOptions extends SubstrateBindingOptions {
   readonly url: string;
   readonly fetch?: typeof globalThis.fetch;
 }
@@ -24,10 +24,10 @@ export class JsonRpcError extends Error {
   }
 }
 
-export class JsonRpcBinding extends IfxBindingBase {
+export class JsonRpcBinding extends SubstrateBindingBase {
   static serviceUrl(baseUrl: string, serviceAddress: string): string {
-    if (baseUrl.length === 0) throw new Error("The iFX JSON-RPC base URL cannot be empty");
-    if (serviceAddress.length === 0) throw new Error("The iFX service address cannot be empty");
+    if (baseUrl.length === 0) throw new Error("The Substrate JSON-RPC base URL cannot be empty");
+    if (serviceAddress.length === 0) throw new Error("The Substrate service address cannot be empty");
     return `${baseUrl.replace(/\/+$/, "")}/${encodeURIComponent(serviceAddress)}`;
   }
 
@@ -40,9 +40,13 @@ export class JsonRpcBinding extends IfxBindingBase {
     if (!this.fetch) throw new Error("JSON-RPC requires a Fetch API implementation");
   }
 
-  close(): void {}
+  private readonly lifetime = new AbortController();
 
-  protected exchange(call: IfxOutboundCall): AsyncIterable<IfxMessage> {
+  close(): void {
+    this.lifetime.abort();
+  }
+
+  protected exchange(call: SubstrateOutboundCall): AsyncIterable<SubstrateMessage> {
     switch (call.interaction) {
       case "fireAndForget":
         return this.notificationExchange(call);
@@ -53,14 +57,14 @@ export class JsonRpcBinding extends IfxBindingBase {
     }
   }
 
-  private async *notificationExchange(call: IfxOutboundCall): AsyncIterable<IfxMessage> {
+  private async *notificationExchange(call: SubstrateOutboundCall): AsyncIterable<SubstrateMessage> {
     const response = await this.send(call);
     if (!response.ok) {
       throw new Error(`JSON-RPC notification ${call.operation} failed with HTTP ${response.status}`);
     }
   }
 
-  private async *requestResponseExchange(call: IfxOutboundCall): AsyncIterable<IfxMessage> {
+  private async *requestResponseExchange(call: SubstrateOutboundCall): AsyncIterable<SubstrateMessage> {
     const id = this.nextId++;
     const response = await this.send(call, id);
     const payload = await parseResponse(response, call.operation);
@@ -76,18 +80,20 @@ export class JsonRpcBinding extends IfxBindingBase {
     if (!("result" in payload)) {
       throw new Error(`Response from ${call.operation} contains no JSON-RPC result`);
     }
-    const encodedHeaders = response.headers.get(IFX_HEADERS);
+    const encodedHeaders = response.headers.get(SUBSTRATE_HEADERS);
     yield {
       header: encodedHeaders === null ? "{}" : decodeBase64(encodedHeaders),
       body: JSON.stringify(payload.result),
     };
   }
 
-  private async *unsupportedStream(call: IfxOutboundCall): AsyncIterable<IfxMessage> {
+  private async *unsupportedStream(call: SubstrateOutboundCall): AsyncIterable<SubstrateMessage> {
     throw new Error(`Streaming is not supported by JSON-RPC over HTTP: ${call.operation}`);
   }
 
-  private send(call: IfxOutboundCall, id?: number): Promise<Response> {
+  private send(call: SubstrateOutboundCall, id?: number): Promise<Response> {
+    const signal = this.lifetime.signal;
+    if (signal.aborted) throw new Error("JSON-RPC binding is closed");
     const request: Record<string, unknown> = {
       jsonrpc: "2.0",
       method: call.operation,
@@ -97,9 +103,10 @@ export class JsonRpcBinding extends IfxBindingBase {
 
     return this.fetch(this.options.url, {
       method: "POST",
+      signal,
       headers: {
         "Content-Type": "application/json",
-        [IFX_HEADERS]: encodeBase64(call.message.header),
+        [SUBSTRATE_HEADERS]: encodeBase64(call.message.header),
       },
       body: JSON.stringify(request),
     });
@@ -108,7 +115,7 @@ export class JsonRpcBinding extends IfxBindingBase {
 
 export class JsonRpcSdk {
   static async connect<Sdk>(
-    sdkConstructor: IfxServiceConstructor<Sdk>,
+    sdkConstructor: SubstrateServiceConstructor<Sdk>,
     baseUrl: string,
     options: Omit<JsonRpcBindingOptions, "url"> = {},
   ): Promise<Sdk> {

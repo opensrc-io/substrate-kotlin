@@ -1,0 +1,27 @@
+apply: [ ../publishing.module-template.yaml, ../common.module-template.yaml ]
+description: RSocket over WebSocket server and client transport for Substrate services.
+
+product:
+  type: lib
+  platforms: [jvm, macosArm64]
+
+
+dependencies:
+  - ../substrate.context: exported
+  - ../substrate.protocol.contract: exported
+  - ../substrate.host.contract: exported
+  - ../substrate.proxy.factory: exported
+  - ../substrate.logging
+  - io.rsocket.kotlin:ktor-server-rsocket:0.20.0: exported
+  - io.rsocket.kotlin:ktor-client-rsocket:0.20.0: exported
+  - io.ktor:ktor-client-core:3.6.2: exported
+  - io.ktor:ktor-client-websockets:3.6.2: exported
+
+dependencies@jvm:
+  - io.ktor:ktor-client-cio:3.6.2: exported
+
+dependencies@macosArm64:
+  - io.ktor:ktor-client-darwin:3.6.2: exported
+
+test-dependencies@jvm:
+  - ../substrate.test

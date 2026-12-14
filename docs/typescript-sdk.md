@@ -1,17 +1,17 @@
 # TypeScript SDK
 
-Browsers and Node clients call Carbide services through generated TypeScript SDKs. The design mirrors the
+Browsers and Node clients call Substrate services through generated TypeScript SDKs. The design mirrors the
 Kotlin side exactly: a **generated contract** that knows the operations, and a **separately chosen
 protocol package** that knows the wire.
 
 ```mermaid
 flowchart LR
-    ksp["ifx.rpc.typescript.ksp<br/><i>or</i> gateway renderTypeScriptSdk()"]
+    ksp["substrate.rpc.typescript.ksp<br/><i>or</i> gateway renderTypeScriptSdk()"]
     gen["generated/ISalesManager.ts<br/><i>ISalesManagerSdk, ISalesManagerDescription</i>"]
-    core["@carbide-ifx/rpc-sdk<br/><i>IfxBinding, headers, interceptors</i>"]
-    rs["@carbide-ifx/rpc-sdk-rsocket"]
-    jr["@carbide-ifx/rpc-sdk-jsonrpc"]
-    http["@carbide-ifx/rpc-sdk-http"]
+    core["@opensrc/substrate-rpc-sdk<br/><i>SubstrateBinding, headers, interceptors</i>"]
+    rs["@opensrc/substrate-rpc-sdk-rsocket"]
+    jr["@opensrc/substrate-rpc-sdk-jsonrpc"]
+    http["@opensrc/substrate-rpc-sdk-http"]
 
     ksp --> gen
     gen --> core
@@ -24,54 +24,65 @@ flowchart LR
 
 An npm workspace under `typescript/`.
 
-### `@carbide-ifx/rpc-sdk`
+### `@opensrc/substrate-rpc-sdk`
 
 The protocol-neutral runtime. It contains **no network code**, which is why choosing a protocol is an
 explicit second install rather than a hidden default.
 
 ```ts
-export interface IfxBinding {
+export interface SubstrateBinding {
   fireAndForget(operation: string, request?: unknown): Promise<void>;
   requestResponse<Response>(operation: string, request?: unknown): Promise<Response>;
   requestStream<Response>(operation: string, request?: unknown): AsyncIterable<Response>;
   close(): void;
 }
 
-export interface IfxServiceConstructor<Sdk> {
+export interface SubstrateServiceConstructor<Sdk> {
   readonly address: string;
-  new (binding: IfxBinding): Sdk;
+  new (binding: SubstrateBinding): Sdk;
 }
 ```
 
 That is the same three-interaction shape as Kotlin's `IBinding`, with `AsyncIterable` standing in for
-`Flow`. Also here: `IfxMessage` (`header` / `body`, matching the Kotlin wire model), outbound
+`Flow`. Also here: `SubstrateMessage` (`header` / `body`, matching the Kotlin wire model), outbound
 interceptors, header providers, service descriptions, and `GatewayError` / `decodeGatewayError` for
 canonical gateway failures.
 
 ```ts
-export interface IfxBindingOptions {
-  readonly headers?: IfxHeaders | IfxHeaderProvider;
-  readonly interceptors?: readonly IfxOutboundInterceptor[];
+export interface SubstrateBindingOptions {
+  readonly headers?: SubstrateHeaders | SubstrateHeaderProvider;
+  readonly interceptors?: readonly SubstrateOutboundInterceptor[];
 }
 ```
 
-`IfxHeaderProvider` is a function returning headers, possibly asynchronously — the intended hook for a
-token that must be refreshed per call rather than captured once at connect time.
+A `SubstrateHeaderProvider` can refresh message headers per call. The transport determines what
+crosses the network.
 
-### `@carbide-ifx/rpc-sdk-rsocket`
+| Binding | One-way | Unary | Stream | Headers |
+| --- | --- | --- | --- | --- |
+| RSocket | Yes | Yes | Yes | Composite metadata. An authenticated listener replaces client context with its trusted setup context. |
+| JSON-RPC | Notification | Yes | Unsupported | `Substrate-Message-Headers` carries encoded message headers. |
+| Gateway HTTP | 202 | Yes | NDJSON | Use `requestHeaders` for Fetch credentials. Generic message headers stay local. The authenticator creates trusted context per request. |
+
+Closing a Fetch binding aborts outstanding requests. Breaking out of a gateway stream or failing
+to decode an event cancels the reader. Use a decimal string for identifiers outside JavaScript's
+safe integer range. Numeric Kotlin `Long` values still map to JavaScript `number` and can lose precision.
+The versioned `compatibility/v1` fixture tests `"9007199254740993"` as a string.
+
+### `@opensrc/substrate-rpc-sdk-rsocket`
 
 RSocket over WebSocket. Owns the RSocket and WebSocket dependencies and supports **all three**
 interaction types, including request streams. This is what the Service Explorer uses.
 
 Upstream RSocket dependencies are pinned to `1.0.0-alpha.3`; that API is still alpha.
 
-### `@carbide-ifx/rpc-sdk-jsonrpc`
+### `@opensrc/substrate-rpc-sdk-jsonrpc`
 
 JSON-RPC 2.0 over Fetch. Supports notifications (fire-and-forget) and request/response. A request
 stream **fails explicitly** — JSON-RPC over HTTP has no standard streaming interaction, so the SDK
 refuses rather than emulating one.
 
-### `@carbide-ifx/rpc-sdk-http`
+### `@opensrc/substrate-rpc-sdk-http`
 
 The conventional HTTP binding for a **gateway projection**, not for JSON-RPC. Kept separate on purpose:
 URLs, envelopes, error shapes, fire-and-forget responses, and streaming all differ between the two.
@@ -82,7 +93,7 @@ so a stream renders as it arrives.
 
 The Service Explorer frontend. An ordinary npm application whose build writes `dist/`, then
 synchronizes JVM resources and regenerates the compressed Native asset projection inside
-`ifx.service.explorer`. It reads the catalog from `IActuator.catalog()` over RSocket — there is no
+`substrate.service.explorer`. It reads the catalog from `IActuator.catalog()` over RSocket — there is no
 separate HTTP catalog endpoint.
 
 ## Connecting
@@ -91,8 +102,8 @@ The protocol entrypoint appends the generated service address to its base URL; t
 sends the exact Kotlin operation signatures through the chosen binding.
 
 ```ts
-import { RSocketSdk } from "@carbide-ifx/rpc-sdk-rsocket";
-import { JsonRpcSdk } from "@carbide-ifx/rpc-sdk-jsonrpc";
+import { RSocketSdk } from "@opensrc/substrate-rpc-sdk-rsocket";
+import { JsonRpcSdk } from "@opensrc/substrate-rpc-sdk-jsonrpc";
 import { ISalesManagerSdk } from "./generated/ISalesManager";
 
 const streamingSdk = await RSocketSdk.connect(ISalesManagerSdk, "ws://localhost:7000");
@@ -111,7 +122,7 @@ try {
 For a gateway surface, connect the projection's SDK instead:
 
 ```ts
-import { HttpSdk } from "@carbide-ifx/rpc-sdk-http";
+import { HttpSdk } from "@opensrc/substrate-rpc-sdk-http";
 import { ProductWebSdk } from "./ProductWeb";
 
 const sdk = await HttpSdk.connect(ProductWebSdk, "https://api.example.com", {
@@ -123,10 +134,10 @@ const sdk = await HttpSdk.connect(ProductWebSdk, "https://api.example.com", {
 
 | Generator | Input | Output | Use for |
 | --- | --- | --- | --- |
-| `ifx.rpc.typescript.ksp` | every reachable `IService` contract | one file per service: interface, request/response aliases, all reachable types, `{Service}Description`, `{Service}Sdk` | internal tools and first-party clients that may call any service |
+| `substrate.rpc.typescript.ksp` | every reachable `IService` contract | one file per service: interface, request/response aliases, all reachable types, `{Service}Description`, `{Service}Sdk` | internal tools and first-party clients that may call any service |
 | `renderTypeScriptSdk()` / `gatewayArtifacts` | one `GatewayProjection` | one SDK with manager namespaces and only the projected operations | a public or partner-facing surface |
 
-Both consume the canonical service schema built by `ifx.rpc.schema.ksp`, directly during KSP for
+Both consume the canonical service schema built by `substrate.rpc.schema.ksp`, directly during KSP for
 per-service SDKs and through compiled `ServiceDescription` values for gateway SDKs. They can coexist
 without independently interpreting Kotlin wire types.
 

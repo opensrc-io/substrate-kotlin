@@ -1,6 +1,6 @@
 package manager.sales.contract
 
-import ifx.service.IService
+import substrate.service.IService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 

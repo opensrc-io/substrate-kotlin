@@ -1,0 +1,9 @@
+apply: [ ../publishing.module-template.yaml ]
+
+description: Kotlin compiler plugin that connects Substrate service calls to generated descriptors.
+
+product: jvm/lib
+layout: maven-like
+
+dependencies:
+  - org.jetbrains.kotlin:kotlin-compiler-embeddable:2.5.0: compile-only

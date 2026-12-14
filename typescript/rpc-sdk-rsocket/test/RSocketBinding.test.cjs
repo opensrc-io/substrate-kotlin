@@ -6,14 +6,14 @@ const {
   encodeCompositeMetadata,
   WellKnownMimeType,
 } = require("rsocket-composite-metadata");
-const { GatewayError } = require("@carbide-ifx/rpc-sdk");
+const { GatewayError } = require("@opensrc/substrate-rpc-sdk");
 const { RSocketBinding } = require("../dist");
 
 globalThis.Buffer ??= Buffer;
 
-const HEADER_MIME_TYPE = "application/x-ifx-header";
+const HEADER_MIME_TYPE = "application/x-substrate-header";
 
-test("request-response uses IFX JSON and composite metadata", async () => {
+test("request-response uses Substrate JSON and composite metadata", async () => {
   let requestPayload;
   const socket = fakeSocket({
     requestResponse(payload, subscriber) {

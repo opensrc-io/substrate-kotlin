@@ -1,7 +1,7 @@
 package access.product.contract
 
-import ifx.service.FireAndForget
-import ifx.service.IService
+import substrate.service.FireAndForget
+import substrate.service.IService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 import kotlin.jvm.JvmInline

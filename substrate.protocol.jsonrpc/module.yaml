@@ -1,0 +1,23 @@
+apply: [ ../publishing.module-template.yaml, ../common.module-template.yaml ]
+description: JSON-RPC over HTTP server and client transport for Substrate services.
+
+product:
+  type: lib
+  platforms: [jvm, macosArm64]
+
+dependencies:
+  - ../substrate.protocol.contract: exported
+  - ../substrate.host.contract: exported
+  - ../substrate.proxy.factory: exported
+  - io.ktor:ktor-client-core:3.6.2: exported
+  - io.ktor:ktor-server-core:3.6.2: exported
+
+dependencies@jvm:
+  - io.ktor:ktor-client-cio:3.6.2: exported
+
+dependencies@macosArm64:
+  - io.ktor:ktor-client-darwin:3.6.2: exported
+
+test-dependencies@jvm:
+  - ../substrate.test
+  - io.ktor:ktor-server-test-host:3.6.2

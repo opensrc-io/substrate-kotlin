@@ -1,0 +1,14 @@
+apply: [ ../publishing.module-template.yaml, ../common.module-template.yaml ]
+description: Substrate host extension for serving bundled web applications.
+
+product:
+  type: lib
+  platforms: [jvm, macosArm64]
+
+dependencies:
+  - ../substrate.host.contract: exported
+  - io.ktor:ktor-server-core:3.6.2: exported
+
+test-dependencies@jvm:
+  - ../substrate.protocol.contract
+  - io.ktor:ktor-server-test-host:3.6.2

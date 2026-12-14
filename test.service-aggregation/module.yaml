@@ -11,14 +11,14 @@ repositories:
 
 settings:
   kotlin:
-    version: 2.4.20
+    version: 2.5.0
     ksp:
       processors:
-        - ../ifx.subsystem.ksp
+        - ../substrate.subsystem.ksp
     compilerPlugins:
-      - id: ifx.rpc.compiler
-        dependency: io.carbide-ifx:ifx.rpc.compiler:0.1.1
+      - id: substrate.rpc.compiler
+        dependency: io.opensrc.substrate:substrate.rpc.compiler:0.1.1
 
 dependencies:
   - ../test.service-contracts
-  - ../ifx.subsystem
+  - ../substrate.subsystem

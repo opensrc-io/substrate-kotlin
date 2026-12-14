@@ -1,5 +1,6 @@
-import { JsonRpcSdk } from "@carbide-ifx/rpc-sdk-jsonrpc";
-import { RSocketSdk } from "@carbide-ifx/rpc-sdk-rsocket";
+import type { CompatibilitySdk } from "../build/tasks/_test.gateway_gatewayArtifacts@substrate.build.gateway/gateway/compatibility/v1/sdk";
+import { JsonRpcSdk } from "@opensrc/substrate-rpc-sdk-jsonrpc";
+import { RSocketSdk } from "@opensrc/substrate-rpc-sdk-rsocket";
 import {
   type Bike,
   type Car,
@@ -36,3 +37,18 @@ const productIdUsesItsSerializedWireType: ProductIdUsesItsSerializedWireType = t
 void productIdUsesItsSerializedWireType;
 const operationRequestPreservesDtoType: OperationRequestPreservesDtoType = true;
 void operationRequestPreservesDtoType;
+
+async function checkGateway(sdk: CompatibilitySdk): Promise<void> {
+  const products = sdk["product-search"];
+  const result = await products["find-item"]({ id: "9007199254740993", label: null });
+  if (result.type === "substrate.service.Response.Success") {
+    const id: string = result.value.id;
+    await products.ack(id);
+  }
+  for await (const item of products.watch()) {
+    const tag: "stock" = item.type;
+    void tag;
+  }
+}
+
+void checkGateway;

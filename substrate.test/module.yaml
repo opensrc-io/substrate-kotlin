@@ -1,0 +1,11 @@
+apply: [ ../publishing.module-template.yaml, ../common.module-template.yaml ]
+description: Shared assertions and test scaffolding for Substrate service applications.
+
+product:
+  type: lib
+  platforms: [jvm, macosArm64]
+
+dependencies:
+  - ../substrate.service: exported
+  - de.infix.testBalloon:testBalloon-framework-core:1.2.1
+  - de.infix.testBalloon:testBalloon-integration-kotest-assertions:1.2.1

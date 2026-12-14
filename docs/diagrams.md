@@ -1,9 +1,9 @@
 # Diagrams
 
-A visual index of how Carbide fits together, from the outside in. Each diagram is followed by what to
+A visual index of how Substrate fits together, from the outside in. Each diagram is followed by what to
 read from it. Diagrams are Mermaid so they render on GitHub and stay diffable in review.
 
-1. [System context](#1-system-context) — what talks to a Carbide system
+1. [System context](#1-system-context) — what talks to a Substrate system
 2. [Module dependency graph](#2-module-dependency-graph) — the real graph, verified against `module.yaml`
 3. [The contract / implementation pattern](#3-the-contract--implementation-pattern)
 4. [Anatomy of a subsystem process](#4-anatomy-of-a-subsystem-process)
@@ -26,7 +26,7 @@ flowchart TB
     k8s["Kubernetes kubelet"]
     otel["OTLP collector"]
 
-    subgraph estate["Carbide estate"]
+    subgraph estate["Substrate estate"]
         gw["Gateway surface<br/><i>projection of selected operations</i>"]
         s1["Subsystem A<br/><i>Managers</i>"]
         s2["Subsystem B<br/><i>Engines, ResourceAccess</i>"]
@@ -34,10 +34,10 @@ flowchart TB
 
     db[("PostgreSQL")]
 
-    browser -->|"RSocket / WS · JSON-RPC"| gw
+    browser -->|"RSocket / WS · gateway HTTP"| gw
     partner -->|"POST /api/{surface}/…"| gw
     dev -->|"HTTP :8080/"| s1
-    k8s -->|"/ifx/health/ready"| s1
+    k8s -->|"/substrate/health/ready"| s1
     gw --> s1
     s1 -->|"RSocket, typed proxy"| s2
     s2 --> db
@@ -53,84 +53,86 @@ public goes through a projection; everything internal is a typed proxy over the 
 
 ## 2. Module dependency graph
 
-The **transitive reduction** of the real `ifx.*` production graph: 30 of the 64 declared
-`ifx.* → ifx.*` dependencies. The other 37 are implied transitively — a module naming a grandparent
-explicitly, which Amper modules do routinely — and are omitted for legibility. Generated from the
-`module.yaml` files, not from memory.
+This diagram shows the runtime modules and test helpers. An arrow is omitted when another path
+already connects the two modules. Code generators and build plugins run separately.
 
 ```mermaid
 flowchart BT
     subgraph base["foundation"]
-        ifx_context["ifx.context"]
-        ifx_logging["ifx.logging"]
-        ifx_service["ifx.service"]
+        substrate_context["substrate.context"]
+        substrate_logging["substrate.logging"]
+        substrate_service["substrate.service"]
+        substrate_stdlib["substrate.stdlib"]
     end
 
     subgraph contracts["contracts"]
-        ifx_protocol_contract["ifx.protocol.contract"]
-        ifx_host_contract["ifx.host.contract"]
-        ifx_gateway_contract["ifx.gateway.contract"]
+        substrate_protocol_contract["substrate.protocol.contract"]
+        substrate_host_contract["substrate.host.contract"]
+        substrate_gateway_contract["substrate.gateway.contract"]
     end
 
     subgraph impl["implementations"]
-        ifx_host["ifx.host"]
-        ifx_proxy_factory["ifx.proxy.factory"]
-        ifx_gateway["ifx.gateway"]
-        ifx_protocol_rsocket["ifx.protocol.rsocket"]
-        ifx_protocol_jsonrpc["ifx.protocol.jsonrpc"]
-        ifx_gateway_ktor["ifx.gateway.ktor"]
-        ifx_gateway_typescript["ifx.gateway.typescript"]
+        substrate_host["substrate.host"]
+        substrate_proxy_factory["substrate.proxy.factory"]
+        substrate_gateway["substrate.gateway"]
+        substrate_protocol_rsocket["substrate.protocol.rsocket"]
+        substrate_protocol_jsonrpc["substrate.protocol.jsonrpc"]
+        substrate_gateway_ktor["substrate.gateway.ktor"]
+        substrate_gateway_typescript["substrate.gateway.typescript"]
     end
 
     subgraph tooling["tooling and extensions"]
-        ifx_actuator["ifx.actuator"]
-        ifx_host_webapp["ifx.host.webapp"]
-        ifx_service_explorer["ifx.service.explorer"]
-        ifx_telemetry_otel["ifx.telemetry.otel"]
-        ifx_testing["ifx.test"]
+        substrate_actuator["substrate.actuator"]
+        substrate_host_webapp["substrate.host.webapp"]
+        substrate_service_explorer["substrate.service.explorer"]
+        substrate_telemetry_otel["substrate.telemetry.otel"]
+        substrate_test["substrate.test"]
     end
 
-    ifx_subsystem["<b>ifx.subsystem</b><br/><i>the single app dependency</i>"]
+    substrate_subsystem["<b>substrate.subsystem</b><br/><i>the single app dependency</i>"]
 
-    ifx_service --> ifx_context
-    ifx_service --> ifx_logging
-    ifx_protocol_contract --> ifx_service
-    ifx_host_contract --> ifx_protocol_contract
-    ifx_proxy_factory --> ifx_protocol_contract
-    ifx_gateway_contract --> ifx_protocol_contract
-    ifx_host --> ifx_host_contract
-    ifx_gateway --> ifx_gateway_contract
-    ifx_gateway --> ifx_host_contract
-    ifx_protocol_rsocket --> ifx_host_contract
-    ifx_protocol_jsonrpc --> ifx_host_contract
-    ifx_protocol_rsocket --> ifx_proxy_factory
-    ifx_protocol_jsonrpc --> ifx_proxy_factory
-    ifx_gateway_ktor --> ifx_gateway
-    ifx_gateway_typescript --> ifx_gateway_contract
-    ifx_actuator --> ifx_host_contract
-    ifx_host_webapp --> ifx_host_contract
-    ifx_service_explorer --> ifx_host
-    ifx_service_explorer --> ifx_host_webapp
-    ifx_service_explorer --> ifx_protocol_rsocket
-    ifx_telemetry_otel --> ifx_protocol_contract
-    ifx_testing --> ifx_service
-    ifx_subsystem --> ifx_actuator
-    ifx_subsystem --> ifx_service_explorer
-    ifx_subsystem --> ifx_telemetry_otel
+    substrate_actuator --> substrate_host_contract
+    substrate_gateway --> substrate_gateway_contract
+    substrate_gateway --> substrate_host_contract
+    substrate_gateway_contract --> substrate_protocol_contract
+    substrate_gateway_ktor --> substrate_gateway_contract
+    substrate_gateway_ktor --> substrate_host_contract
+    substrate_gateway_typescript --> substrate_gateway_contract
+    substrate_host --> substrate_host_contract
+    substrate_host_contract --> substrate_protocol_contract
+    substrate_host_webapp --> substrate_host_contract
+    substrate_protocol_contract --> substrate_context
+    substrate_protocol_contract --> substrate_service
+    substrate_protocol_jsonrpc --> substrate_host_contract
+    substrate_protocol_jsonrpc --> substrate_proxy_factory
+    substrate_protocol_rsocket --> substrate_host_contract
+    substrate_protocol_rsocket --> substrate_proxy_factory
+    substrate_proxy_factory --> substrate_protocol_contract
+    substrate_service --> substrate_logging
+    substrate_service_explorer --> substrate_host_webapp
+    substrate_service_explorer --> substrate_protocol_rsocket
+    substrate_subsystem --> substrate_actuator
+    substrate_subsystem --> substrate_host
+    substrate_subsystem --> substrate_protocol_jsonrpc
+    substrate_subsystem --> substrate_service_explorer
+    substrate_subsystem --> substrate_stdlib
+    substrate_subsystem --> substrate_telemetry_otel
+    substrate_telemetry_otel --> substrate_protocol_contract
+    substrate_test --> substrate_service
 ```
 
 **Read:**
 
 - Arrows point *downward* to dependencies. The graph is acyclic and narrow at the bottom:
-  `ifx.context` and `ifx.logging` depend on nothing in Carbide.
-- `ifx.protocol.contract` is the waist. Everything above it goes through it; it depends only on
-  `ifx.service`. This is why `IBinding` can be implemented by a gateway, a test double, or a real
+  `substrate.context` and `substrate.logging` depend on nothing in Substrate.
+- `substrate.protocol.contract` is the waist. Everything above it goes through it; it depends only on
+  `substrate.service` and `substrate.context`. This is why `IBinding` can be implemented by a gateway, a test double, or a real
   transport without any of them knowing about each other.
 - The three parallel stacks — protocol, proxy-factory, gateway — each have contract → base →
   per-technology modules, and never depend on each other's implementations.
-- `ifx.subsystem` is a leaf that only aggregates. Removing it would cost applications a longer
+- `substrate.subsystem` is a leaf that only aggregates. Removing it would cost applications a longer
   dependency list and nothing else.
-- `ifx.build.gateway` and `ifx.build.jib` are omitted: they are Amper build plugins, not runtime nodes.
+- `substrate.build.gateway` and `substrate.build.jib` are omitted: they are Amper build plugins, not runtime nodes.
 
 ---
 
@@ -148,10 +150,10 @@ flowchart LR
 
 | Concern | Contract | Base | Technologies |
 | --- | --- | --- | --- |
-| Serving | `ifx.host.contract`<br/>`IHost`, `IServerProtocol` | `ifx.host`<br/>`Host` | `ifx.protocol.rsocket`, `ifx.protocol.jsonrpc`, `ifx.gateway.ktor` |
-| Calling | `ifx.proxy.factory`<br/>`IProxyFactory` + binding cache | — | `ifx.protocol.rsocket`, `ifx.protocol.jsonrpc` |
-| Wire | `ifx.protocol.contract`<br/>`IBinding`, `Message` | — | any `IBinding` implementation |
-| Public API | `ifx.gateway.contract`<br/>`GatewayProjection` | `ifx.gateway`<br/>`GatewayBinding` | `ifx.gateway.ktor`, `ifx.gateway.typescript` |
+| Serving | `substrate.host.contract`<br/>`IHost`, `IServerProtocol` | `substrate.host`<br/>`Host` | `substrate.protocol.rsocket`, `substrate.protocol.jsonrpc`, `substrate.gateway.ktor` |
+| Calling | `substrate.proxy.factory`<br/>`IProxyFactory` + binding cache | — | `substrate.protocol.rsocket`, `substrate.protocol.jsonrpc` |
+| Wire | `substrate.protocol.contract`<br/>`IBinding`, `Message` | — | any `IBinding` implementation |
+| Public API | `substrate.gateway.contract`<br/>`GatewayProjection` | `substrate.gateway`<br/>`GatewayBinding` | `substrate.gateway.ktor`, `substrate.gateway.typescript` |
 
 **Read:** a technology module is always a leaf. Choosing RSocket over JSON-RPC changes which leaf the
 composition root imports — never a contract, never the base, never a service.
@@ -168,7 +170,7 @@ flowchart TB
         subgraph l1["listener 'rsocket' — Ktor app on :8080"]
             r1["RSocket routes<br/><i>one per service address</i>"]
             r2["ServiceExplorer<br/><i>GET / , /test-ui.js</i>"]
-            r3["HealthEndpoints<br/><i>/ifx/health{,/ready,/live}</i>"]
+            r3["HealthEndpoints<br/><i>/substrate/health{,/ready,/live}</i>"]
         end
         subgraph l2["listener 'json-rpc' — Ktor app on :8081"]
             j1["POST /{service address}"]
@@ -266,17 +268,17 @@ which has no service instance behind it, is still a perfectly ordinary endpoint.
 
 ```mermaid
 flowchart TB
-    subgraph m1["Contract module — applies ifx.contract.ksp"]
+    subgraph m1["Contract module — applies substrate.contract.ksp"]
         a1["IProductAccess.kt<br/><i>hand-written</i>"]
-        a2["@IfxServiceIndex object<br/><i>package ifx.service.index</i>"]
+        a2["@SubstrateServiceIndex object<br/><i>package substrate.service.index</i>"]
         a1 --> a2
     end
 
-    subgraph m2["Subsystem module — applies ifx.subsystem.ksp + ifx.rpc.compiler"]
+    subgraph m2["Subsystem module — applies substrate.subsystem.ksp + substrate.rpc.compiler"]
         b0["TestSystem.kt<br/><i>hand-written</i>"]
-        bs["canonical service schema<br/><i>ifx.rpc.schema.ksp</i>"]
+        bs["canonical service schema<br/><i>substrate.rpc.schema.ksp</i>"]
         b1["IProductAccessDescriptor<br/>+ proxy + server binding"]
-        b2["GatewayProjectionProvider<br/><i>package ifx.gateway.index</i>"]
+        b2["GatewayProjectionProvider<br/><i>package substrate.gateway.index</i>"]
         b3["generated/IProductAccess.ts"]
         b4["IR rewrite:<br/>registerService&lt;T&gt; → registerService(TDescriptor)"]
         b0 --> b4
@@ -294,8 +296,8 @@ flowchart TB
     a2 -->|"read from dependency artifacts"| bs
     a1 --> bs
     b4 --> o1
-    b2 -->|"ifx.build.gateway · gatewayArtifacts"| o2
-    o1 -->|"ifx.build.jib · jibTar / jibDocker / jibPush"| o3
+    b2 -->|"substrate.build.gateway · gatewayArtifacts"| o2
+    o1 -->|"substrate.build.jib · jibTar / jibDocker / jibPush"| o3
 ```
 
 **Read:** the only hand-written files are the two white boxes. The arrow crossing the module boundary
@@ -311,7 +313,7 @@ module that declares it, not because anyone listed it. See
 sequenceDiagram
     autonumber
     participant Main as main()
-    participant Sub as ifx.subsystem
+    participant Sub as substrate.subsystem
     participant H as Host
     participant L as Listeners (Ktor)
     participant S as IServiceLifecycle
@@ -321,21 +323,20 @@ sequenceDiagram
     Sub->>H: registerActuator(descriptor)
     Note over H: state = NEW
     Main->>H: registerService<ISalesManager> { impl }
-    Note over H: descriptor.bind(instance) wrapped in<br/>InterceptorPipeline SERVER → Endpoint
+    Note over H: bind instance with local log scope and failure reporting
     Main->>H: start()
     Note over H: state = STARTING
     H->>S: start() for each lifecycle, in registration order
+    H->>H: resolve each endpoint source and wrap public bindings once
     H->>L: bind each listener (port 0 resolves now)
     L-->>H: ProtocolListenerDescription(host, port)
-    H->>H: callTracker.startAccepting()
     Note over H: state = READY
     Main->>H: RSocketProxyFactory.forHost(host)
-    Note over H: reads host.port("rsocket") and copies host.interceptors
+    Note over H: copy host.interceptors, resolve the port at proxy creation
 ```
 
-**Read:** registration is only legal in `NEW`, and interceptors must be added before the first
-registration — because the interceptor pipeline is baked into each `Endpoint` at registration time,
-not consulted per call. Ports resolve at step 8, which is why `forHost` must come after `start()`.
+Register interceptors before services and services before startup. A factory created with `forHost`
+can be shared during registration. Wait for the host to be ready before making calls on it.
 
 ---
 
@@ -352,8 +353,8 @@ sequenceDiagram
     participant CI as Client interceptors
     participant T as RSocket transport
     participant LC as HostLifecycleInterceptor
-    participant EX as UnhandledExceptionInterceptor
     participant CX as ContextInterceptor
+    participant EX as Local log scope and failure reporting
     participant Svc as Service impl
 
     App->>P: for (p in stream(criteria))
@@ -362,9 +363,9 @@ sequenceDiagram
     CI->>T: REQUEST_STREAM frame
     T->>LC: requestStream
     LC->>LC: tracker.startCall() ✓
-    LC->>EX: next(call)
-    EX->>CX: next(call)
-    CX->>Svc: context installed via flowOn
+    LC->>CX: user layers in reverse order
+    CX->>EX: install context and select local instance
+    EX->>Svc: dispatch stream
     loop each element
         Svc-->>CX: Product
         CX-->>T: payload frame
@@ -398,25 +399,22 @@ sequenceDiagram
 
     K->>H: SIGTERM → stop()
     Note over H: state = DRAINING
-    H->>CT: beginDrain() — refuse new calls
-    Note over CT: utility health() still allowed
-    par endpoint propagation
-        K-->>K: /ifx/health/ready now fails,<br/>endpoints withdrawn
-        Note over H: wait drainDelay
-    and in-flight work
-        CT->>CT: awaitIdle(requestDrainTimeout)
+    Note over CT: refuse new ordinary calls, allow utility health()
+    K-->>K: /substrate/health/ready now fails
+    Note over H: wait drainDelay
+    H->>CT: drain(requestDrainTimeout)
+    opt deadline expired
+        CT->>CT: cancel remaining calls, allow up to 1s for cleanup
     end
     Note over H: state = STOPPING
-    H->>S: stop() each lifecycle
-    H->>L: stop each Ktor server
+    H->>L: stop each Ktor server in reverse order
+    H->>S: stop each started lifecycle in reverse order
     H->>H: onStop actions, reverse order,<br/>all run even if one throws
     Note over H: state = STOPPED
 ```
 
-**Read:** two independent clocks. `drainDelay` covers the *external* race — a load balancer that has
-not noticed you yet — and defaults to zero, so it must be set to the deployment's real propagation
-window. `requestDrainTimeout` (20 s) covers the *internal* one: calls already accepted. Probes keep
-answering throughout, which is why utility `health()` is carved out of the drain gate.
+The propagation delay runs first. The drain timeout then bounds waiting for accepted work.
+Concurrent stop callers wait for the same teardown. Startup rollback runs the same cleanup steps.
 
 ---
 

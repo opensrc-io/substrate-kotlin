@@ -3,9 +3,9 @@ const assert = require("node:assert/strict");
 const { Buffer } = require("node:buffer");
 const { JsonRpcBinding, JsonRpcSdk, JsonRpcError } = require("../dist");
 
-const IFX_HEADERS = "Ifx-Message-Headers";
+const SUBSTRATE_HEADERS = "Substrate-Message-Headers";
 
-test("request-response uses JSON-RPC 2.0 and IFX headers", async () => {
+test("request-response uses JSON-RPC 2.0 and Substrate headers", async () => {
   let requestedUrl;
   let request;
   let requestHeaders;
@@ -18,7 +18,7 @@ test("request-response uses JSON-RPC 2.0 and IFX headers", async () => {
       {
         headers: {
           "Content-Type": "application/json",
-          [IFX_HEADERS]: encodeHeaders({ trace: "response-æ" }),
+          [SUBSTRATE_HEADERS]: encodeHeaders({ trace: "response-æ" }),
         },
       },
     );
@@ -41,7 +41,7 @@ test("request-response uses JSON-RPC 2.0 and IFX headers", async () => {
   assert.deepEqual(await sdk.status(), { ready: true });
   assert.equal(requestedUrl, "http://localhost:8081/example.StatusService");
   assert.deepEqual(request, { jsonrpc: "2.0", method: "status()", id: 1 });
-  assert.deepEqual(decodeHeaders(requestHeaders[IFX_HEADERS]), { trace: "request-ø" });
+  assert.deepEqual(decodeHeaders(requestHeaders[SUBSTRATE_HEADERS]), { trace: "request-ø" });
 });
 
 test("fire-and-forget sends a JSON-RPC notification", async () => {
@@ -111,3 +111,20 @@ function encodeHeaders(headers) {
 function decodeHeaders(headers) {
   return JSON.parse(Buffer.from(headers, "base64").toString("utf8"));
 }
+
+test("closing aborts a pending JSON-RPC exchange and rejects further calls", async () => {
+  let started;
+  const pending = new Promise((resolve) => { started = resolve; });
+  const binding = new JsonRpcBinding({
+    url: "http://localhost/test",
+    fetch: (_, { signal }) => new Promise((_, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason));
+      started();
+    }),
+  });
+  const call = binding.requestResponse("status()");
+  await pending;
+  binding.close();
+  await assert.rejects(call, { name: "AbortError" });
+  await assert.rejects(binding.requestResponse("status()"), /closed/);
+});

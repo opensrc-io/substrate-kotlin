@@ -1,59 +1,59 @@
-import type { IfxInteraction } from "./IfxBinding";
+import type { SubstrateInteraction } from "./SubstrateBinding";
 
-export interface IfxServiceCatalog {
+export interface SubstrateServiceCatalog {
   readonly name: string;
-  readonly services: readonly IfxServiceDescription[];
-  readonly listeners: readonly IfxProtocolListenerDescription[];
-  readonly implementations?: readonly IfxServiceImplementationDescription[];
+  readonly services: readonly SubstrateServiceDescription[];
+  readonly listeners: readonly SubstrateProtocolListenerDescription[];
+  readonly implementations?: readonly SubstrateServiceImplementationDescription[];
 }
 
-export interface IfxServiceImplementationDescription {
+export interface SubstrateServiceImplementationDescription {
   readonly serviceInterface: string;
   readonly tag: string;
   readonly active: boolean;
 }
 
-export interface IfxProtocolListenerDescription {
+export interface SubstrateProtocolListenerDescription {
   readonly protocolId: string;
   readonly listenerId?: string;
   readonly host: string;
   readonly port: number;
 }
 
-export interface IfxServiceDescription {
+export interface SubstrateServiceDescription {
   readonly name: string;
   readonly address: string;
   readonly kind: "service" | "utility";
-  readonly operations: readonly IfxOperationDescription[];
-  readonly types: readonly IfxTypeDescription[];
+  readonly operations: readonly SubstrateOperationDescription[];
+  readonly types: readonly SubstrateTypeDescription[];
 }
 
-export interface IfxOperationDescription {
+export interface SubstrateOperationDescription {
   readonly name: string;
   readonly route: string;
   readonly parameterName: string | null;
-  readonly request: IfxTypeReference;
-  readonly response: IfxTypeReference;
-  readonly interaction: IfxInteraction;
+  readonly request: SubstrateTypeReference;
+  readonly response: SubstrateTypeReference;
+  readonly interaction: SubstrateInteraction;
 }
 
-export type IfxTypeReference =
+export type SubstrateTypeReference =
   | { readonly type: "string" }
   | { readonly type: "number" }
   | { readonly type: "boolean" }
   | { readonly type: "void" }
   | { readonly type: "parameter"; readonly name: string }
-  | { readonly type: "named"; readonly name: string; readonly arguments: readonly IfxTypeReference[] }
-  | { readonly type: "array"; readonly element: IfxTypeReference }
-  | { readonly type: "record"; readonly value: IfxTypeReference }
-  | { readonly type: "nullable"; readonly value: IfxTypeReference };
+  | { readonly type: "named"; readonly name: string; readonly arguments: readonly SubstrateTypeReference[] }
+  | { readonly type: "array"; readonly element: SubstrateTypeReference }
+  | { readonly type: "record"; readonly value: SubstrateTypeReference }
+  | { readonly type: "nullable"; readonly value: SubstrateTypeReference };
 
-export type IfxTypeDescription =
+export type SubstrateTypeDescription =
   | {
       readonly type: "object";
       readonly name: string;
       readonly typeParameters: readonly string[];
-      readonly properties: readonly IfxPropertyDescription[];
+      readonly properties: readonly SubstratePropertyDescription[];
     }
   | {
       readonly type: "stringUnion";
@@ -66,22 +66,22 @@ export type IfxTypeDescription =
       readonly name: string;
       readonly typeParameters: readonly string[];
       readonly discriminator: string;
-      readonly variants: readonly IfxUnionVariantDescription[];
+      readonly variants: readonly SubstrateUnionVariantDescription[];
     }
   | {
       readonly type: "alias";
       readonly name: string;
       readonly typeParameters: readonly string[];
-      readonly target: IfxTypeReference;
+      readonly target: SubstrateTypeReference;
     };
 
-export interface IfxPropertyDescription {
+export interface SubstratePropertyDescription {
   readonly name: string;
-  readonly type: IfxTypeReference;
+  readonly type: SubstrateTypeReference;
   readonly optional: boolean;
 }
 
-export interface IfxUnionVariantDescription {
+export interface SubstrateUnionVariantDescription {
   readonly serialName: string;
-  readonly type: Extract<IfxTypeReference, { readonly type: "named" }>;
+  readonly type: Extract<SubstrateTypeReference, { readonly type: "named" }>;
 }

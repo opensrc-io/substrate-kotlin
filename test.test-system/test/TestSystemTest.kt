@@ -7,31 +7,31 @@ import co.touchlab.kermit.Severity
 import engine.pricing.contract.IPricingEngine
 import engine.pricing.contract.IPricingEngineDescriptor
 import engine.pricing.service.PricingEngine
-import ifx.actuator.IActuator
-import ifx.actuator.ImplementationSelection
-import ifx.host.IHost.Companion.registerService
-import ifx.actuator.LogTail
-import ifx.actuator.LogTailSeverity
-import ifx.host.Host
-import ifx.host.HostHealth
-import ifx.host.HostState
-import ifx.host.ProtocolListener
-import ifx.logging.installLogWriter
-import ifx.protocol.contract.IInterceptor
-import ifx.protocol.contract.ProtocolException
-import ifx.protocol.contract.ServiceEndpoint
-import ifx.protocol.contract.interceptors.ContextInterceptor
-import ifx.protocol.jsonrpc.JSON_RPC_PROTOCOL_ID
-import ifx.protocol.jsonrpc.JsonRpcServerProtocol
-import ifx.protocol.rsocket.EXTERNAL_KEEP_ALIVE
-import ifx.protocol.rsocket.RSOCKET_PROTOCOL_ID
-import ifx.protocol.rsocket.RSocketClientProtocol
-import ifx.protocol.rsocket.RSocketServerProtocol
-import ifx.proxy.factory.create
-import ifx.protocol.rsocket.RSocketProxyFactory
-import ifx.protocol.jsonrpc.JsonRpcProxyFactory
-import ifx.service.explorer.ServiceExplorer
-import ifx.subsystem.development
+import substrate.actuator.IActuator
+import substrate.actuator.ImplementationSelection
+import substrate.host.IHost.Companion.registerService
+import substrate.actuator.LogTail
+import substrate.actuator.LogTailSeverity
+import substrate.host.Host
+import substrate.host.HostHealth
+import substrate.host.HostState
+import substrate.host.ProtocolListener
+import substrate.logging.installLogWriter
+import substrate.protocol.contract.IInterceptor
+import substrate.protocol.contract.ProtocolException
+import substrate.protocol.contract.ServiceEndpoint
+import substrate.protocol.contract.interceptors.ContextInterceptor
+import substrate.protocol.jsonrpc.JSON_RPC_PROTOCOL_ID
+import substrate.protocol.jsonrpc.JsonRpcServerProtocol
+import substrate.protocol.rsocket.EXTERNAL_KEEP_ALIVE
+import substrate.protocol.rsocket.RSOCKET_PROTOCOL_ID
+import substrate.protocol.rsocket.RSocketClientProtocol
+import substrate.protocol.rsocket.RSocketServerProtocol
+import substrate.proxy.factory.create
+import substrate.protocol.rsocket.RSocketProxyFactory
+import substrate.protocol.jsonrpc.JsonRpcProxyFactory
+import substrate.service.explorer.ServiceExplorer
+import substrate.subsystem.development
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -71,8 +71,37 @@ import kotlin.time.Duration.Companion.seconds
 
 class TestSystemTest {
     @Test
-    fun `existing proxies on both transports follow actuator implementation switches`() = runBlocking {
+    fun `development diagnostics refuse mutations by default and unknown log subscriptions`() = runBlocking {
         val host = Host.development()
+        host.registerService<IPricingEngine>(object : IPricingEngine {
+            override suspend fun calculatePriceNok(productId: String) = 100
+        })
+        host.registerService<IPricingEngine>(object : IPricingEngine {
+            override suspend fun calculatePriceNok(productId: String) = 200
+        }, tag = "second")
+        host.start()
+        val clients = RSocketProxyFactory.forHost(host)
+        try {
+            val actuator = clients.create<IActuator>()
+            val published = actuator.catalog().services.single { it.name == "IActuator" }
+            assertEquals(setOf("health", "catalog", "logTail"), published.operations.map { it.name }.toSet())
+            assertFailsWith<ProtocolException> {
+                actuator.setActiveImplementation(ImplementationSelection(IPricingEngineDescriptor.address, "second"))
+            }
+            assertEquals(100, clients.create<IPricingEngine>().calculatePriceNok("item"))
+            assertFailsWith<ProtocolException> {
+                withTimeout(5.seconds) { actuator.logTail("unregistered.service").first() }
+            }
+            Unit
+        } finally {
+            clients.close()
+            host.stop()
+        }
+    }
+
+    @Test
+    fun `existing proxies on both transports follow actuator implementation switches`() = runBlocking {
+        val host = Host.development(allowImplementationSwitching = true)
         host.registerService<IPricingEngine>(object : IPricingEngine {
             override suspend fun calculatePriceNok(productId: String) = 100
         })
@@ -134,7 +163,7 @@ class TestSystemTest {
         val host = Host.development().start()
         val client = HttpClient()
         try {
-            val baseUrl = "http://localhost:${host.port(RSOCKET_PROTOCOL_ID)}/ifx/health"
+            val baseUrl = "http://localhost:${host.port(RSOCKET_PROTOCOL_ID)}/substrate/health"
             val ready = client.get("$baseUrl/ready")
             val live = client.get("$baseUrl/live")
             val detail = client.get(baseUrl)
@@ -312,9 +341,17 @@ class TestSystemTest {
             val host = Host { listen(RSocketServerProtocol(), hostPort) }
 
             TcpProxy(hostPort).use { proxy ->
-                // The engine reaches its own host through the proxy, so only its downstream
-                // connection is dropped; the test client stays connected directly. A short
-                // keep-alive is what bounds detection, since calls carry no timeout of their own.
+                // Drop the socket only after the downstream call arrives. Dropping it between
+                // calls allows the client to reconnect before sending the next request.
+                val dropNextRequest = AtomicBoolean()
+                host.addInterceptors(IInterceptor { call, next ->
+                    if (call.isServer && call.service == IProductAccessDescriptor.address &&
+                        dropNextRequest.getAndSet(false)
+                    ) {
+                        proxy.dropConnections()
+                    }
+                    next(call)
+                })
                 val engineFactory = RSocketProxyFactory(
                     port = proxy.port,
                     keepAlive = KeepAlive(interval = 100.milliseconds, maxLifetime = 300.milliseconds),
@@ -323,7 +360,7 @@ class TestSystemTest {
                 host.registerService(
                     IProductAccessDescriptor,
                     ProductAccessEmulator().apply { seedTestData() },
-                ).registerService(IPricingEngineDescriptor, PricingEngine(engineFactory))
+                ).registerService(IPricingEngineDescriptor, PricingEngine(lazy { engineFactory.create(IProductAccessDescriptor) }))
                     .start()
 
                 val clientFactory = RSocketProxyFactory(port = hostPort)
@@ -332,13 +369,13 @@ class TestSystemTest {
                     val pricingEngine = clientFactory.create<IPricingEngine>()
                     assertEquals(3_500, pricingEngine.calculatePriceNok("bike-1"))
 
-                    proxy.dropConnections()
-                    delay(100.milliseconds)
-
                     // Previously a drop surfaced as a CancellationException: the caller looked
                     // cancelled rather than failed, and the host reported nothing.
-                    val failure = assertFailsWith<ProtocolException> {
-                        pricingEngine.calculatePriceNok("bike-1")
+                    dropNextRequest.set(true)
+                    val failure = withTimeout(10.seconds) {
+                        assertFailsWith<ProtocolException> {
+                            pricingEngine.calculatePriceNok("bike-1")
+                        }
                     }
                     assertContains(failure.message.orEmpty(), IProductAccessDescriptor.address)
 
@@ -660,12 +697,12 @@ class TestSystemTest {
                 val html: String = client.get("http://localhost:$port/").body()
                 val javascript = client.get("http://localhost:$port/test-ui.js")
 
-                assertEquals(true, "iFX Service Explorer" in html)
+                assertEquals(true, "Substrate Service Explorer" in html)
                 assertEquals(HttpStatusCode.OK, javascript.status)
                 assertEquals("gzip", javascript.headers[HttpHeaders.ContentEncoding])
                 assertEquals(
                     HttpStatusCode.NotFound,
-                    client.get("http://localhost:$port/ifx/services").status,
+                    client.get("http://localhost:$port/substrate/services").status,
                 )
                 assertEquals(
                     HttpStatusCode.NotFound,

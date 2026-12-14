@@ -2,21 +2,21 @@ import access.product.contract.IProductAccess
 import access.product.service.ProductAccessEmulator
 import engine.pricing.contract.IPricingEngine
 import engine.pricing.service.PricingEngine
-import ifx.host.Host
-import ifx.host.IHost
-import ifx.host.IHost.Companion.registerService
-import ifx.logging.Log
-import ifx.protocol.contract.IInterceptor
-import ifx.protocol.rsocket.RSOCKET_PROTOCOL_ID
-import ifx.proxy.factory.create
-import ifx.protocol.rsocket.RSocketProxyFactory
-import ifx.subsystem.development
-import ifx.telemetry.otel.TelemetryResource
-import ifx.telemetry.otel.TelemetryRuntime
-import ifx.telemetry.otel.export.otlp.OtlpHttpMetricExporter
-import ifx.telemetry.otel.export.otlp.OtlpHttpSpanExporter
-import ifx.telemetry.otel.metric.RpcMetrics
-import ifx.telemetry.otel.trace.BatchSpanProcessor
+import substrate.host.Host
+import substrate.host.IHost
+import substrate.host.IHost.Companion.registerService
+import substrate.logging.Log
+import substrate.protocol.contract.IInterceptor
+import substrate.protocol.rsocket.RSOCKET_PROTOCOL_ID
+import substrate.proxy.factory.create
+import substrate.protocol.rsocket.RSocketProxyFactory
+import substrate.subsystem.development
+import substrate.telemetry.otel.TelemetryResource
+import substrate.telemetry.otel.TelemetryRuntime
+import substrate.telemetry.otel.export.otlp.OtlpHttpMetricExporter
+import substrate.telemetry.otel.export.otlp.OtlpHttpSpanExporter
+import substrate.telemetry.otel.metric.RpcMetrics
+import substrate.telemetry.otel.trace.BatchSpanProcessor
 import kotlinx.coroutines.runBlocking
 import manager.sales.contract.ISalesManager
 import manager.sales.service.SalesManager
@@ -26,15 +26,19 @@ suspend fun startTestSystem(
 ): IHost {
     val host = Host.development(
         name = "Test System",
+        allowImplementationSwitching = true,
         interceptors = interceptors,
     )
     // The services below hold this factory, so its connections live exactly as long as the host.
     val proxyFactory = RSocketProxyFactory.forHost(host)
     host.onStop { proxyFactory.close() }
 
+    // The listeners use ephemeral ports, so resolve their addresses only after startup.
+    val products = lazy { proxyFactory.create<IProductAccess>() }
+    val pricing = lazy { proxyFactory.create<IPricingEngine>() }
     host.registerService<IProductAccess> { ProductAccessEmulator().apply { seedTestData() } }
-        .registerService<IPricingEngine> { PricingEngine(proxyFactory) }
-        .registerService<ISalesManager> { SalesManager(proxyFactory) }
+        .registerService<IPricingEngine> { PricingEngine(products) }
+        .registerService<ISalesManager> { SalesManager(products, pricing) }
         .start()
 
     Log("Host").info {
@@ -64,7 +68,7 @@ fun main(): Unit = runBlocking {
         spanProcessor = telemetryProcessor,
         resource = TelemetryResource(
             serviceName = "test-system",
-            serviceNamespace = "carbide",
+            serviceNamespace = "substrate",
             serviceVersion = "0.1.1",
             deploymentEnvironmentName = "local",
         ),
@@ -81,7 +85,7 @@ fun main(): Unit = runBlocking {
         }
 
         Log.info { "press any key to close" }
-        readln()
+        val _ = readln()
     } finally {
         proxyFactory.close()
         system.stop()

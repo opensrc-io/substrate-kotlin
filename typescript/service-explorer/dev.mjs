@@ -28,4 +28,4 @@ const build = await context({
 });
 
 await build.watch();
-console.log("Watching the iFX Service Explorer and writing its web assets to dist/.");
+console.log("Watching the Substrate Service Explorer and writing its web assets to dist/.");

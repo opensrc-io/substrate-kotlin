@@ -1,12 +1,12 @@
 {
-  "name": "@carbide-ifx/rpc-sdk-http",
+  "name": "@opensrc/substrate-rpc-sdk-http",
   "version": "0.1.1",
-  "description": "Conventional HTTP transport for Carbide gateway SDKs",
+  "description": "Conventional HTTP transport for Substrate gateway SDKs",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/carbide-ifx/carbide",
+  "homepage": "https://opensrc.io",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/carbide-ifx/carbide.git",
+    "url": "git+https://github.com/opensrc-io/substrate-kotlin.git",
     "directory": "typescript/rpc-sdk-http"
   },
   "publishConfig": {
@@ -22,10 +22,10 @@
     "test": "npm run build && node --test test/*.test.cjs"
   },
   "dependencies": {
-    "@carbide-ifx/rpc-sdk": "0.1.1"
+    "@opensrc/substrate-rpc-sdk": "0.1.1"
   },
   "devDependencies": {
-    "@types/node": "26.1.2",
+    "@types/node": "26.6.12",
     "typescript": "7.0.2"
   }
 }

@@ -4,17 +4,12 @@ product:
   type: lib
   platforms: [ jvm, macosArm64 ]
 
-repositories:
-  - id: local
-    resolve: true
-    url: mavenLocal
-
 settings:
   kotlin:
-    version: 2.4.20
+    version: 2.5.0
     ksp:
       processors:
-        - ../ifx.contract.ksp
+        - ../substrate.contract.ksp
 
 dependencies:
-  - ../ifx.service: exported
+  - ../substrate.service: exported

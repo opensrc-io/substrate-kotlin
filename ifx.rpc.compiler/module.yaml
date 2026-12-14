@@ -1,9 +1,0 @@
-apply: [ ../publishing.module-template.yaml ]
-
-description: Kotlin compiler plugin that connects Carbide service calls to generated descriptors.
-
-product: jvm/lib
-layout: maven-like
-
-dependencies:
-  - org.jetbrains.kotlin:kotlin-compiler-embeddable:2.4.20: compile-only

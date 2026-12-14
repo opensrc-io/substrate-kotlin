@@ -5,21 +5,24 @@ import access.product.contract.IProductAccessDescriptor
 import access.product.contract.Product
 import access.product.contract.ProductCriteria
 import access.product.contract.ProductId
-import ifx.host.IHost.Companion.registerService
-import ifx.host.Host
-import ifx.host.IServerProtocol
-import ifx.context.Context
-import ifx.logging.Log
-import ifx.protocol.contract.IBinding
-import ifx.protocol.contract.IInterceptor
-import ifx.protocol.contract.Message
-import ifx.protocol.contract.ServiceDescriptor
-import ifx.protocol.contract.ServiceEndpoint
-import ifx.protocol.contract.headers
-import ifx.proxy.factory.IProxyFactory
-import ifx.service.IService
-import ifx.stdlib.TimeSpan
-import ifx.subsystem.development
+import substrate.host.IHost.Companion.registerService
+import substrate.host.Host
+import substrate.actuator.IActuator
+import substrate.actuator.IActuatorDescriptor
+import substrate.actuator.registerActuator
+import substrate.host.IServerProtocol
+import substrate.context.Context
+import substrate.logging.Log
+import substrate.protocol.contract.IBinding
+import substrate.protocol.contract.IInterceptor
+import substrate.protocol.contract.Message
+import substrate.protocol.contract.ServiceDescriptor
+import substrate.protocol.contract.ServiceEndpoint
+import substrate.protocol.contract.headers
+import substrate.proxy.factory.IProxyFactory
+import substrate.service.IService
+import substrate.stdlib.TimeSpan
+import substrate.subsystem.development
 import io.ktor.server.application.Application
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -30,6 +33,34 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class SubsystemHostTest {
+    @Test
+    fun `actuator helpers inject only omitted descriptors`() = runBlocking {
+        var bindings = 0
+        val explicit = object : ServiceDescriptor<IActuator> by IActuatorDescriptor {
+            override fun bind(instance: IActuator): IBinding {
+                bindings++
+                return IActuatorDescriptor.bind(instance)
+            }
+        }
+        val direct = Host(NoopServerProtocol).registerActuator()
+        assertEquals(IActuatorDescriptor.address, direct.serviceCatalog().services.single().address)
+        Host(NoopServerProtocol).registerActuator(explicit)
+        Host.development(actuatorDescriptor = explicit)
+        assertEquals(2, bindings)
+    }
+
+    @Test
+    fun `ordinary descriptor defaults retain Kotlin semantics`() {
+        var evaluated = false
+        fun fallback(): ServiceDescriptor<IProductAccess> {
+            evaluated = true
+            return IProductAccessDescriptor
+        }
+        fun unrelated(descriptor: ServiceDescriptor<IProductAccess> = fallback()) = descriptor.address
+        assertEquals(IProductAccessDescriptor.address, unrelated())
+        assertTrue(evaluated)
+    }
+
     @Test
     fun `subsystem exports its public service programming surface`() {
         val headers: Map<String, JsonElement> = Message("{}", "").headers()
@@ -49,6 +80,8 @@ class SubsystemHostTest {
 
         assertTrue(dependencyServiceDescriptor.address.isNotBlank())
         assertEquals("Service Host", host.name)
+        assertEquals(listOf("127.0.0.1", "127.0.0.1"), host.boundListeners.map { it.host })
+        assertTrue(Host.development(bindHost = "0.0.0.0").boundListeners.all { it.host == "0.0.0.0" })
         assertEquals(listOf("IActuator"), host.serviceCatalog().services.map { it.name })
     }
 
@@ -117,5 +150,5 @@ private class RecordingProxyFactory : IProxyFactory {
 
 private object NoopServerProtocol : IServerProtocol {
     override val id: String = "noop"
-    override fun install(application: Application, endpoints: List<ifx.protocol.contract.Endpoint>) = Unit
+    override fun install(application: Application, endpoints: List<substrate.protocol.contract.Endpoint>) = Unit
 }

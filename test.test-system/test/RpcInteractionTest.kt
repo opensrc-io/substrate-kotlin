@@ -1,9 +1,9 @@
 import access.product.contract.IProductAccessDescriptor
 import access.product.contract.Product
-import ifx.protocol.contract.IBinding
-import ifx.protocol.contract.Message
-import ifx.protocol.contract.decode
-import ifx.protocol.contract.encodeToMessage
+import substrate.protocol.contract.IBinding
+import substrate.protocol.contract.Message
+import substrate.protocol.contract.decode
+import substrate.protocol.contract.encodeToMessage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking

@@ -1,5 +1,5 @@
 {
-  "name": "@carbide-ifx/typescript",
+  "name": "@opensrc/substrate-typescript",
   "version": "0.1.1",
   "private": true,
   "workspaces": [
@@ -12,6 +12,6 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "test:generated": "npm run test:generated --workspace @carbide-ifx/rpc-sdk"
+    "test:generated": "npm run test:generated --workspace @opensrc/substrate-rpc-sdk"
   }
 }

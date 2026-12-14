@@ -1,0 +1,11 @@
+apply: [ ../publishing.module-template.yaml, ../common.module-template.yaml ]
+
+description: Transport-neutral gateway projection contracts and DSL for Substrate services.
+
+product:
+  type: lib
+  platforms: [ jvm, macosArm64 ]
+
+dependencies:
+  - ../substrate.protocol.contract: exported
+  - ../substrate.service: exported

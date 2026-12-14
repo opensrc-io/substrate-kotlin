@@ -1,0 +1,12 @@
+apply: [ ../publishing.module-template.yaml, ../common.module-template.yaml ]
+description: Hosting contracts, listener abstractions, and lifecycle state for Substrate services.
+
+product:
+  type: lib
+  platforms: [jvm, macosArm64]
+
+dependencies:
+  - ../substrate.protocol.contract: exported
+  - ../substrate.service: exported
+  - ../substrate.context: exported
+  - io.ktor:ktor-server-core:3.6.2: exported

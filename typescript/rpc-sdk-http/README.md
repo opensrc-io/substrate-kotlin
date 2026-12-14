@@ -1,11 +1,11 @@
-# `@carbide-ifx/rpc-sdk-http`
+# `@opensrc/substrate-rpc-sdk-http`
 
-Conventional HTTP binding for an iFX gateway projection. It is intentionally
-separate from `@carbide-ifx/rpc-sdk-jsonrpc`: URLs, envelopes, errors,
+Conventional HTTP binding for a Substrate gateway projection. It is intentionally
+separate from `@opensrc/substrate-rpc-sdk-jsonrpc`: URLs, envelopes, errors,
 fire-and-forget responses, and streaming semantics differ.
 
 ```ts
-import { HttpSdk } from "@carbide-ifx/rpc-sdk-http";
+import { HttpSdk } from "@opensrc/substrate-rpc-sdk-http";
 import { ProductWebSdk } from "./ProductWeb";
 
 const sdk = await HttpSdk.connect(ProductWebSdk, "https://api.example.com", {

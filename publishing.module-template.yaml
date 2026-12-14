@@ -1,8 +1,8 @@
 settings:
   kotlin:
-    version: 2.4.20
+    version: 2.5.0
   publishing:
-    group: io.carbide-ifx
+    group: io.opensrc.substrate
     version: 0.1.1
     enabled: true
     mavenCentral:
@@ -11,12 +11,12 @@ settings:
     signArtifacts: true
     publishSources: true
     pom:
-      url: https://carbide-ifx.io
-      scm: https://github.com/carbide-ifx/carbide.git
+      url: https://opensrc.io
+      scm: https://github.com/opensrc-io/substrate-kotlin.git
       developers:
-        - name: Carbide contributors
-          organization: Carbide
-          organizationUrl: https://carbide-ifx.io
+        - name: Substrate contributors
+          organization: Substrate
+          organizationUrl: https://opensrc.io
       licenses:
         - name: The Apache License, Version 2.0
           url: https://www.apache.org/licenses/LICENSE-2.0.txt

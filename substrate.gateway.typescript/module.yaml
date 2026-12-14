@@ -1,0 +1,11 @@
+apply: [ ../publishing.module-template.yaml, ../common.module-template.yaml ]
+
+description: TypeScript SDK generation from Substrate gateway projections.
+
+product:
+  type: lib
+  platforms: [jvm, macosArm64]
+
+dependencies:
+  - ../substrate.gateway.contract: exported
+  - ../substrate.protocol.contract

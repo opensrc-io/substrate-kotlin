@@ -1,12 +1,12 @@
 {
-  "name": "@carbide-ifx/rpc-sdk",
+  "name": "@opensrc/substrate-rpc-sdk",
   "version": "0.1.1",
-  "description": "Protocol-neutral TypeScript SDK runtime for Carbide RPC services",
+  "description": "Protocol-neutral TypeScript SDK runtime for Substrate RPC services",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/carbide-ifx/carbide",
+  "homepage": "https://opensrc.io",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/carbide-ifx/carbide.git",
+    "url": "git+https://github.com/opensrc-io/substrate-kotlin.git",
     "directory": "typescript/rpc-sdk"
   },
   "publishConfig": {
@@ -18,12 +18,13 @@
     "dist"
   ],
   "scripts": {
+    "prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "tsc -p tsconfig.json",
     "test": "npm run build",
     "test:generated": "tsc -p ../tsconfig.generated.json"
   },
   "devDependencies": {
-    "@types/node": "26.1.2",
+    "@types/node": "26.6.12",
     "typescript": "7.0.2"
   }
 }

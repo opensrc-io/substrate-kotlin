@@ -17,7 +17,7 @@ annotation-driven model would let the contract and its exposure drift.
 **Cost.** Everything the framework needs must be inferable from the signature. Interaction type is
 derived (a `Flow` return is a stream), which means `@FireAndForget` has to exist as the one thing that
 *cannot* be inferred — a suspending `Unit` operation is ambiguous between one-way and
-wait-for-completion. Carbide resolves that ambiguity toward the safer default and makes one-way opt-in.
+wait-for-completion. Substrate resolves that ambiguity toward the safer default and makes one-way opt-in.
 
 ---
 
@@ -30,7 +30,7 @@ generates descriptors; a Kotlin IR plugin links them at the call site.
 Compile-time linking turns "the descriptor for this service is missing" into a build error naming the
 contract. It also works on Kotlin/Native, where reflection is not an option.
 
-**Cost.** Subsystem modules must apply both `ifx.subsystem.ksp` and the `ifx.rpc.compiler` plugin. The
+**Cost.** Subsystem modules must apply both `substrate.subsystem.ksp` and the `substrate.rpc.compiler` plugin. The
 reified conveniences (`registerService<T>`, `create<T>()`) are intrinsics that fail loudly without the
 plugin. Native needs a two-round KSP protocol — an empty package anchor in round one — because
 dependency KLIB indexes are not visible in the first round. Consumers without the plugin can still
@@ -40,13 +40,13 @@ pass descriptors explicitly.
 
 ## The dependency graph is the service manifest
 
-**Decision.** A subsystem's descriptors come from the `@IfxServiceIndex` objects reachable through its
+**Decision.** A subsystem's descriptors come from the `@SubstrateServiceIndex` objects reachable through its
 dependencies. There is no service list, no registry file, and no aggregate generated registry.
 
 **Why.** A second list is a second thing to forget. Adding a service-module dependency and using the
 service are the same action.
 
-**Cost.** Contract modules must apply `ifx.contract.ksp`; forgetting it means a contract is invisible
+**Cost.** Contract modules must apply `substrate.contract.ksp`; forgetting it means a contract is invisible
 downstream. The index is per-module and aggregating, so KSP dependency declarations must stay correct
 for incremental builds. Applying the index processor to a non-contract module is harmless but
 pointless.
@@ -113,22 +113,24 @@ the framework's most easily misconfigured detail.
 
 ---
 
-## Three interceptors are mandatory and cannot be replaced
+## Every installed RPC endpoint passes through host policy
 
-**Decision.** Every `Host` installs `ContextInterceptor`, `UnhandledExceptionInterceptor`, and
-`HostLifecycleInterceptor` per service. `interceptors = ...` only *adds* layers.
+**Decision** — Resolve listener endpoints at startup. Wrap each public binding once with admission,
+user layers and context propagation. Keep implementation selection, logging and error reporting at
+the registered target.
 
-**Why.** Context propagation, error reporting, and drain accounting are invariants the framework
-guarantees. If they were replaceable, no other component could rely on them.
+**Why** — A remote gateway must respect its own host's drain state. An embedded gateway must avoid
+running the same host interceptors twice. A projection can preserve authenticated context for either
+target.
 
-**Cost.** A caller cannot opt out of the small overhead. Ordering is fixed: lifecycle outermost so it
-counts the whole invocation, context innermost so caller layers can decode headers first.
+**Cost** — Projected calls have two identities. The host observes the public address and route.
+Implementation logs use the original service address and operation.
 
 ---
 
 ## Context has no predefined fields
 
-**Decision.** `Context` is an opaque `Map<String, JsonElement>` keyed by `@SerialName`. Carbide does not
+**Decision.** `Context` is an opaque `Map<String, JsonElement>` keyed by `@SerialName`. Substrate does not
 define a caller, tenant, or request id.
 
 **Why.** Every organization means something different by "caller". Values serialize on `set`, so a
@@ -175,14 +177,14 @@ open items.
 
 ## Ktor in the host contract {#ktor-in-the-host-contract}
 
-**Decision.** `ifx.protocol.contract` has no transport dependency, but `ifx.host.contract` exports
+**Decision.** `substrate.protocol.contract` has no transport dependency, but `substrate.host.contract` exports
 `ktor-server-core` because `IServerProtocol.install` receives a Ktor `Application`.
 
 **Why.** A fully abstract server contract would need an adapter layer reproducing Ktor's routing,
 plugin, and lifecycle model, for a substitution nobody has asked for. The coupling was accepted where
 it is cheapest to reverse and kept out of the layer that matters most.
 
-**Cost.** A non-Ktor server protocol cannot be written against `ifx.host.contract` as it stands. The
+**Cost.** A non-Ktor server protocol cannot be written against `substrate.host.contract` as it stands. The
 *client* side has no such coupling — `IClientProtocol` and `IBinding` are transport-free — so a gateway,
 a test double, and an in-process binding remain trivial.
 
@@ -224,8 +226,8 @@ NDJSON streams, and is a different protocol from `JsonRpcServerProtocol`.
 **Why.** URLs, envelopes, error shapes, fire-and-forget responses, and streaming semantics genuinely
 differ. Merging them would produce a protocol that satisfies neither audience.
 
-**Cost.** Two HTTP protocols, two TypeScript packages (`@carbide-ifx/rpc-sdk-http` and
-`@carbide-ifx/rpc-sdk-jsonrpc`), and a choice a newcomer has to understand.
+**Cost.** Two HTTP protocols, two TypeScript packages (`@opensrc/substrate-rpc-sdk-http` and
+`@opensrc/substrate-rpc-sdk-jsonrpc`), and a choice a newcomer has to understand.
 
 ---
 
@@ -262,7 +264,7 @@ publishing its dependencies' projections.
 
 **Decision.** Catalog, health, and the streaming log tail are operations on `IActuator : IUtility`,
 reached through the ordinary transport. The only HTTP endpoints are the Kubernetes probes at
-`/ifx/health`, `/ifx/health/ready`, `/ifx/health/live`.
+`/substrate/health`, `/substrate/health/ready`, `/substrate/health/live`.
 
 **Why.** Diagnostics get authentication, interceptors, context propagation, and streaming for free, and
 the Service Explorer needs no special protocol. Kubernetes probes are the exception because kubelet
@@ -275,14 +277,14 @@ speaks HTTP and nothing else.
 
 ## Bundled frontend assets, two packaging strategies
 
-**Decision.** `ifx.service.explorer` ships the built UI: ordinary JAR resources on JVM, a generated
+**Decision.** `substrate.service.explorer` ships the built UI: ordinary JAR resources on JVM, a generated
 compressed asset projection on Native.
 
 **Why.** `Host.development()` should give a working explorer with no frontend configuration. Native library
 resources require application-level packaging, so the assets are generated into Kotlin source.
 
 **Cost.** The generated Native projection is a build output committed alongside the module and must be
-regenerated when the frontend changes. `ifx.host.webapp` remains the general, unbundled mechanism for
+regenerated when the frontend changes. `substrate.host.webapp` remains the general, unbundled mechanism for
 serving any web build.
 
 ---
@@ -301,7 +303,7 @@ published.
 
 ---
 
-## `ifx.build.jib` is vendored per repository
+## `substrate.build.jib` is vendored per repository
 
 **Decision.** The container-image plugin lives in this repository as a local Amper plugin.
 
@@ -312,7 +314,7 @@ This is a workaround with a known expiry, not a design position.
 
 ---
 
-## `ifx.subsystem` is a curated bundle, not a framework entry point
+## `substrate.subsystem` is a curated bundle, not a framework entry point
 
 **Decision.** One dependency re-exporting the standard runtime set, adding exactly one function
 (`Host.development()`).
@@ -321,7 +323,7 @@ This is a workaround with a known expiry, not a design position.
 composition should be privileged. Constructing `Host` directly must remain a first-class path.
 
 **Cost.** The export list is hand-maintained and deliberately explicit — see the comment in
-`ifx.subsystem/module.yaml`. The synchronous `Host.development()` factory only assembles the host;
+`substrate.subsystem/module.yaml`. The synchronous `Host.development()` factory only assembles the host;
 callers remain responsible for starting and stopping it from coroutine-aware lifecycle code.
 
 ---

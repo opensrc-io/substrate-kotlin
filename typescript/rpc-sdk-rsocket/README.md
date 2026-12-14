@@ -1,9 +1,9 @@
-# @carbide-ifx/rpc-sdk-rsocket
+# @opensrc/substrate-rpc-sdk-rsocket
 
-RSocket over WebSocket transport for generated iFX TypeScript SDKs.
+RSocket over WebSocket transport for generated Substrate TypeScript SDKs.
 
 ```ts
-import { RSocketSdk } from "@carbide-ifx/rpc-sdk-rsocket";
+import { RSocketSdk } from "@opensrc/substrate-rpc-sdk-rsocket";
 import { ISalesManagerSdk } from "./generated/ISalesManager";
 
 const sdk = await RSocketSdk.connect(
@@ -11,7 +11,7 @@ const sdk = await RSocketSdk.connect(
   "ws://localhost:7000",
   {
     headers: () => ({
-      "ifx.context": {
+      "substrate.context": {
         "example.caller": { subject: "user-42" },
       },
     }),

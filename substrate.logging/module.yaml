@@ -1,0 +1,10 @@
+apply: [ ../publishing.module-template.yaml, ../common.module-template.yaml ]
+description: Structured logging vocabulary and writer integration for Substrate services.
+
+product:
+  type: lib
+  platforms: [ jvm, macosArm64 ]
+
+
+dependencies:
+  - co.touchlab:kermit:2.2.1: exported

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Build only the compiler plugin for local development. The release template stays signed.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+project=$(mktemp -d "${TMPDIR:-/tmp}/substrate-compiler.XXXXXXXX")
+trap 'rm -rf "$project"' EXIT
+cp -R substrate.rpc.compiler "$project/"
+printf 'modules:\n  - substrate.rpc.compiler\n' > "$project/project.yaml"
+sed -e '/^    mavenCentral:/,/^      publishingMode:/d' -e 's/^    signArtifacts: true$/    signArtifacts: false/' publishing.module-template.yaml > "$project/publishing.module-template.yaml"
+./kotlin publish --project-dir="$project" -m substrate.rpc.compiler local
