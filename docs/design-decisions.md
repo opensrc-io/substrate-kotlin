@@ -330,8 +330,7 @@ callers remain responsible for starting and stopping it from coroutine-aware lif
 
 ## Open items
 
-Recorded here so the gaps are visible rather than implied. From the feature list in the root README,
-these remain unaddressed or partial:
+These areas have limited or no built-in support in Substrate.
 
 | Area | Status |
 | --- | --- |

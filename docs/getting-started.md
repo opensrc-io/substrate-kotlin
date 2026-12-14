@@ -291,8 +291,8 @@ snippet differ.
 
 - Read the [architecture overview](architecture.md) for component ownership and dependency
   direction, and the [module catalog](module-catalog.md) for what each module owns.
-- See the root [README](../README.md) for custom hosts, endpoint projections, gateways, TypeScript
-  generation, container images, context propagation, tracing, and proxy lifetime details.
+- Explore [gateway projections](gateway.md), [TypeScript SDKs](typescript-sdk.md),
+  [context propagation and tracing](call-path.md), or [container images](containers.md).
 
 ## Switching service implementations
 
